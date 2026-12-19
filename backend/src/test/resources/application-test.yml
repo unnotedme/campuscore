@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/campuscore_test}
+campuscore:
+  ai:
+    enabled: false
+  reminders:
+    cron: "-"   # disabled; the job is invoked directly in tests
+---
+spring:
+  flyway:
+    clean-disabled: false

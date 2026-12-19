@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: campuscore
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/campuscore}
+    username: ${DB_USER:${USER:postgres}}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema (NFR-03)
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: 8080
+
+campuscore:
+  jwt:
+    # Override in any shared environment: CAMPUSCORE_JWT_SECRET (>= 32 bytes)
+    secret: ${CAMPUSCORE_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    ttl-hours: 12
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  ai:
+    enabled: ${CAMPUSCORE_AI_ENABLED:true}
+    model: ${CAMPUSCORE_AI_MODEL:claude-opus-5-5}
+    max-tokens: 4000
+  reminders:
+    cron: "0 */15 * * * *"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  flyway:
+    locations: classpath:db/migration
