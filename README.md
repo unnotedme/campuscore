@@ -12,6 +12,8 @@ financial holds, term rollover, a database-level audit log, PDF transcripts with
 a schedule builder, iCal feeds, real-time updates over WebSockets, e-mail, password reset and lockout,
 optional single sign-on, file storage on disk or S3, and English/Spanish.
 
+**Project page:** https://unnotedme.github.io/campuscore/
+
 | Layer | Technology |
 |---|---|
 | API | Java 21, Spring Boot 3.5 (Web, Data JPA, Security / OAuth2 resource server with JWT, Validation) |
@@ -181,6 +183,7 @@ backend/
   src/main/resources/db/demo        demo data
 frontend/src/pages                   one file per screen; admin/ for registrar screens
 frontend/e2e                         Playwright end-to-end and axe tests
+site/                                static project page published to GitHub Pages
 docs/                                requirements and data model
 ```
 

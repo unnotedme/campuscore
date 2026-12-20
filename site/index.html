@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusCore: a student information system</title>
+<meta name="description" content="A student information system inspired by PeopleSoft Campus Solutions, built with Java, Spring Boot, PostgreSQL and React.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="./">Campus<span>Core</span></a>
+    <nav aria-label="Page sections">
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#screens">Screens</a></li>
+        <li><a href="#engineering">Engineering</a></li>
+        <li><a href="#run">Run it</a></li>
+        <li><a class="gh" href="https://github.com/unnotedme/campuscore">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Java · Spring Boot · PostgreSQL · React</p>
+        <h1>A student information system, from enrollment rules to transcripts</h1>
+        <p class="lead">CampusCore is a smaller take on PeopleSoft Campus Solutions. Students register, plan their degree and build timetables. Professors run their classes. Advisors approve plans. The registrar handles holds, tuition, grade changes and reports. An AI assistant helps everyone with the busywork.</p>
+        <p class="cta">
+          <a class="btn" href="https://github.com/unnotedme/campuscore">View the code</a>
+          <a class="btn ghost" href="#run">Run it locally</a>
+        </p>
+      </div>
+      <figure class="hero-shot">
+        <img src="img/dashboard.png" width="1920" height="1200" alt="The student dashboard: GPA, units this term, upcoming deadlines and enrollment alerts, next to the navigation menu.">
+      </figure>
+    </div>
+  </section>
+
+  <section id="features" class="wrap" aria-labelledby="features-h">
+    <h2 id="features-h">What it does</h2>
+    <p class="section-lead">Four roles, each with their own menu. Every rule is listed with an ID in the requirements document, and the same IDs show up in the code, the error messages and the test names.</p>
+    <div class="cards">
+      <article class="card">
+        <h3>Students</h3>
+        <ul>
+          <li>Enroll with live rule checks: prerequisites, time clashes, unit caps, holds, appointment times</li>
+          <li>Join waitlists, with automatic promotion when a seat opens</li>
+          <li>Degree audit and a multi-term plan for the advisor to approve</li>
+          <li>Schedule builder that finds timetables with no clashes</li>
+          <li>Grades, transcript PDF with a verification code, tuition balance</li>
+          <li>Calendar with a link for Google, Outlook or Apple Calendar</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Professors</h3>
+        <ul>
+          <li>Documents, homework and tests, with submissions and scoring</li>
+          <li>Weighted gradebook with a suggested letter grade</li>
+          <li>Attendance, with at-risk flags</li>
+          <li>Class announcements and anonymous course evaluations</li>
+          <li>Approve seat and prerequisite requests</li>
+          <li>AI-drafted feedback they edit before saving</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Advisors</h3>
+        <ul>
+          <li>A caseload with plans waiting for review first</li>
+          <li>Approve or return academic plans with a comment</li>
+          <li>Private or shared advising notes</li>
+          <li>Place and release advising holds</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Registrar</h3>
+        <ul>
+          <li>Student status lifecycle: admit, probation, leave, graduate</li>
+          <li>Holds, enrollment appointments and grade-change approvals</li>
+          <li>Tuition ledger with automatic financial holds</li>
+          <li>Roll a term's timetable into the next term</li>
+          <li>Audit log of who changed what, written by the database</li>
+          <li>Reports with charts and CSV export; rule settings without redeploying</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="screens" class="band" aria-labelledby="screens-h">
+    <div class="wrap">
+      <h2 id="screens-h">Screens</h2>
+      <p class="section-lead">These are screenshots of the real app running with its demo data.</p>
+      <div class="gallery">
+        <figure><img src="img/degree.png" width="1920" height="1200" loading="lazy" alt="Degree progress: a progress bar of units earned and requirement groups marked complete, in progress or not yet met."><figcaption>Degree audit and academic plan</figcaption></figure>
+        <figure><img src="img/schedule-builder.png" width="1920" height="1200" loading="lazy" alt="Schedule builder: chosen courses on the left, a weekly grid of the best timetable on the right, with an Enroll in option 1 button."><figcaption>Schedule builder</figcaption></figure>
+        <figure><img src="img/assistant.png" width="1920" height="1200" loading="lazy" alt="AI assistant answering how close the student is to graduating, listing requirement groups and offering an Add CS201 to my plan button."><figcaption>AI assistant with one-click actions</figcaption></figure>
+        <figure><img src="img/enrollment.png" width="1920" height="1200" loading="lazy" alt="Enrollment page listing the term's sections with seats, waitlist counts and Check and Enroll buttons."><figcaption>Enrollment with rule checks</figcaption></figure>
+        <figure><img src="img/gradebook.png" width="1920" height="1200" loading="lazy" alt="Professor gradebook: exams 60 percent and homework 40 percent, with each student's overall score, suggested letter and attendance."><figcaption>Weighted gradebook</figcaption></figure>
+        <figure><img src="img/advising.png" width="1920" height="1200" loading="lazy" alt="Advisor view of a student's record with tabs for degree, notes and holds."><figcaption>Advising</figcaption></figure>
+        <figure><img src="img/reports.png" width="1920" height="1200" loading="lazy" alt="Registrar reports with a bar chart of section fill rates and a data table."><figcaption>Reports with charts</figcaption></figure>
+      </div>
+      <h3 class="sub">On a phone</h3>
+      <div class="phones">
+        <figure><img src="img/phone-menu.png" width="824" height="1678" loading="lazy" alt="Phone layout with the navigation drawer open over the dashboard."><figcaption>Hamburger menu</figcaption></figure>
+        <figure><img src="img/phone-degree.png" width="824" height="1678" loading="lazy" alt="Phone layout of the degree progress page, stacked in one column."><figcaption>Degree progress</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="engineering" class="wrap" aria-labelledby="eng-h">
+    <h2 id="eng-h">How it's built</h2>
+    <div class="cols">
+      <div>
+        <h3>Database design and SQL</h3>
+        <p>The PostgreSQL schema is versioned with Flyway. The database enforces the important rules itself: a partial unique index allows one live seat per class, CHECK constraints keep waitlists and grades consistent, and views calculate GPA, balances and attendance. A trigger writes the audit log, so changes made outside the app are logged too.</p>
+        <h3>Business rules</h3>
+        <p>Enrollment checks return every broken rule at once, each with its ID, as HTTP 422. Waitlist promotion checks the rules again before giving a student a seat. Limits such as unit caps and the probation GPA are settings an administrator can change.</p>
+      </div>
+      <div>
+        <h3>Testing</h3>
+        <ul class="stats">
+          <li><strong>77</strong> unit tests for the rule engine, degree audit, gradebook maths and schedule search</li>
+          <li><strong>40</strong> API integration tests against PostgreSQL</li>
+          <li><strong>49</strong> Playwright tests that run axe on every screen for every role</li>
+        </ul>
+        <h3>Accessibility</h3>
+        <p>Meets WCAG 2.2 AA: landmarks, keyboard-friendly tabs and menus, visible focus, 4.5:1 contrast and 44&nbsp;px touch targets. The layout works on phones, tablets and desktops, and the interface is available in English and Spanish.</p>
+      </div>
+    </div>
+    <h3>Stack</h3>
+    <ul class="chips" aria-label="Technologies">
+      <li>Java 21</li><li>Spring Boot 3.5</li><li>Spring Security + JWT</li><li>PostgreSQL</li><li>Flyway</li>
+      <li>React 19</li><li>TypeScript</li><li>Vite</li><li>JUnit 5</li><li>Mockito</li><li>Playwright</li><li>axe-core</li>
+      <li>Anthropic Claude API</li><li>WebSockets</li><li>OpenPDF</li><li>Docker</li><li>GitHub Actions</li>
+    </ul>
+  </section>
+
+  <section id="run" class="band" aria-labelledby="run-h">
+    <div class="wrap">
+      <h2 id="run-h">Run it</h2>
+      <p class="section-lead">This page is a static showcase. The app itself needs its Java backend and a database, so it runs on your own machine.</p>
+      <div class="cols">
+        <div>
+          <h3>With Docker</h3>
+<pre><code>git clone https://github.com/unnotedme/campuscore.git
+cd campuscore
+docker compose up --build</code></pre>
+          <p>Then open <code>http://localhost:8081</code>.</p>
+        </div>
+        <div>
+          <h3>Demo accounts</h3>
+          <p>Every account uses the password <code>password123</code>.</p>
+          <ul class="accounts">
+            <li><code>ana@campuscore.edu</code> student</li>
+            <li><code>mchen@campuscore.edu</code> professor</li>
+            <li><code>lwong@campuscore.edu</code> advisor</li>
+            <li><code>admin@campuscore.edu</code> registrar</li>
+          </ul>
+          <p>To run without Docker, see the <a href="https://github.com/unnotedme/campuscore#running-locally">README</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>CampusCore is a portfolio project. Every person and record in the demo is made up. <a href="https://github.com/unnotedme/campuscore">Source on GitHub</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
