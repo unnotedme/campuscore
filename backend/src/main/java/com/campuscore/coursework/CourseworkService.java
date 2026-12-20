@@ -34,10 +34,13 @@ public class CourseworkService {
     private final CurrentUser currentUser;
     private final NotificationService notifications;
     private final Clock clock;
+    private final com.campuscore.storage.FileStorage storage;
 
     public CourseworkService(CourseMaterialRepository materials, AssignmentRepository assignments,
                              SubmissionRepository submissions, EnrollmentRepository enrollments, SectionAccess access,
-                             CurrentUser currentUser, NotificationService notifications, Clock clock) {
+                             CurrentUser currentUser, NotificationService notifications, Clock clock,
+                             com.campuscore.storage.FileStorage storage) {
+        this.storage = storage;
         this.materials = materials;
         this.assignments = assignments;
         this.submissions = submissions;
@@ -64,6 +67,11 @@ public class CourseworkService {
         CourseMaterial m = materials.save(new CourseMaterial(sectionId, title.trim(), description,
                 file == null ? null : file.getOriginalFilename(), file == null ? null : file.getContentType(),
                 bytes(file), currentUser.id(), clock.instant()));
+        if (storage.external() && m.getData() != null) {
+            String key = "materials/" + sectionId + "/" + java.util.UUID.randomUUID();
+            storage.put(key, m.getData(), m.getContentType());
+            m.movedToStorage(key);
+        }
         return new MaterialDto(m.getId(), sectionId, m.getTitle(), m.getDescription(), m.getFileName(),
                 m.getContentType(), m.getSizeBytes(), m.getUploadedAt());
     }
@@ -72,14 +80,15 @@ public class CourseworkService {
     public FileDownload downloadMaterial(long id) {
         CourseMaterial m = materials.findById(id).orElseThrow(() -> new NotFoundException("Material", id));
         access.requireMember(m.getSectionId());
-        if (m.getData() == null) throw new NotFoundException("File for material", id);
-        return new FileDownload(m.getFileName(), m.getContentType(), m.getData());
+        if (!m.hasFile()) throw new NotFoundException("File for material", id);
+        return new FileDownload(m.getFileName(), m.getContentType(), m.getData() != null ? m.getData() : storage.get(m.getStorageKey()));
     }
 
     @Transactional
     public void deleteMaterial(long id) {
         CourseMaterial m = materials.findById(id).orElseThrow(() -> new NotFoundException("Material", id));
         access.requireStaff(m.getSectionId());
+        if (m.getStorageKey() != null) storage.delete(m.getStorageKey());
         materials.delete(m);
     }
 
@@ -157,6 +166,11 @@ public class CourseworkService {
         if (s.isGraded()) throw new BusinessRuleException("CWK-03", "This submission has already been graded");
         s.submit(content, file == null ? null : file.getOriginalFilename(),
                 file == null ? null : file.getContentType(), bytes(file), clock.instant());
+        if (storage.external() && s.getData() != null) {
+            String key = "submissions/" + assignmentId + "/" + student.getId() + "-" + java.util.UUID.randomUUID();
+            storage.put(key, s.getData(), s.getContentType());
+            s.movedToStorage(key);
+        }
         return SubmissionDto.of(submissions.save(s));
     }
 
@@ -188,8 +202,8 @@ public class CourseworkService {
         Submission s = submissions.findById(submissionId).orElseThrow(() -> new NotFoundException("Submission", submissionId));
         boolean owner = access.currentStudent().map(st -> st.getId().equals(s.getStudent().getId())).orElse(false);
         if (!owner) access.requireStaff(s.getAssignment().getSection().getId());
-        if (s.getData() == null) throw new NotFoundException("File for submission", submissionId);
-        return new FileDownload(s.getFileName(), s.getContentType(), s.getData());
+        if (!s.hasFile()) throw new NotFoundException("File for submission", submissionId);
+        return new FileDownload(s.getFileName(), s.getContentType(), s.getData() != null ? s.getData() : storage.get(s.getStorageKey()));
     }
 
     // ---------------------------------------------------------------- cross-class views (dashboard, calendar, AI)

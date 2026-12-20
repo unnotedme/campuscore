@@ -28,6 +28,37 @@ erDiagram
     APP_USER ||--o{ AI_CHAT_MESSAGE : ""
 ```
 
+Advising, records and operations (migration `V3`):
+
+```mermaid
+erDiagram
+    APP_USER ||--o{ STUDENT : "advises (advisor_id)"
+    STUDENT ||--o{ ADVISING_NOTE : ""
+    ACADEMIC_PROGRAM ||--o{ PROGRAM_REQUIREMENT : "has"
+    PROGRAM_REQUIREMENT ||--o{ PROGRAM_REQUIREMENT_COURSE : "lists"
+    COURSE ||--o{ PROGRAM_REQUIREMENT_COURSE : ""
+    STUDENT ||--o| ACADEMIC_PLAN : ""
+    ACADEMIC_PLAN ||--o{ ACADEMIC_PLAN_ITEM : ""
+    TERM ||--o{ ACADEMIC_PLAN_ITEM : ""
+    STUDENT ||--o{ STUDENT_HOLD : ""
+    TERM ||--o{ ENROLLMENT_APPOINTMENT : ""
+    STUDENT ||--o{ ENROLLMENT_OVERRIDE : "requests"
+    CLASS_SECTION ||--o{ ENROLLMENT_OVERRIDE : ""
+    CLASS_SECTION ||--o{ GRADE_CATEGORY : ""
+    GRADE_CATEGORY ||--o{ ASSIGNMENT : "weights"
+    ENROLLMENT ||--o{ GRADE_CHANGE_REQUEST : ""
+    CLASS_SECTION ||--o{ ATTENDANCE_SESSION : ""
+    ATTENDANCE_SESSION ||--o{ ATTENDANCE_RECORD : ""
+    CLASS_SECTION ||--o{ ANNOUNCEMENT : ""
+    CLASS_SECTION ||--o{ EVALUATION_SUBMISSION : "who answered"
+    CLASS_SECTION ||--o{ EVALUATION_RESPONSE : "what (anonymous)"
+    TERM ||--o{ TUITION_RATE : ""
+    STUDENT ||--o{ ACCOUNT_ENTRY : ""
+    STUDENT ||--o{ DOCUMENT_VERIFICATION : ""
+    APP_USER ||--o{ NOTIFICATION_PREFERENCE : ""
+    APP_USER ||--o{ PASSWORD_RESET_TOKEN : ""
+```
+
 ## Design notes
 
 | Concern | Decision |
@@ -42,4 +73,11 @@ erDiagram
 | Meeting days | `CHECK (meeting_days ~ '^[MTWRFSU]+$')` (R = Thursday, the registrar convention). |
 | Idempotent reminders | `notification.dedupe_key` is `UNIQUE`; the reminder job inserts `reminder:{assignment}:{student}` and conflicts are ignored. |
 | Reporting | Views `v_section_enrollment` (seat counts, fill %) and `v_student_gpa` (units attempted/earned, quality points, GPA) keep reporting SQL in one place. |
-| Files | Course materials and submission attachments are stored as `BYTEA` for simplicity; a production system would move them to object storage and keep only a key. |
+| Files | Stored as `BYTEA` by default; with filesystem or S3 storage the bytes move out and the row keeps a `storage_key`. |
+| Anonymous evaluations | Two tables: `evaluation_submission (section, student)` stops double voting; `evaluation_response` has no student column, so answers cannot be traced back. |
+| One live request | Partial unique indexes allow one pending override per student/class/type, one pending grade change per enrollment, one active financial hold per student. |
+| Ledger | `account_entry` amounts are signed (CHECK per kind); `v_account_balance` derives balance and past-due amount; one tuition line per student and term (`ux_account_tuition`) makes reassessment an upsert. |
+| Attendance rate | `v_attendance_rate` counts present, late and excused as attended; only absences lower the rate. |
+| Degree progress | `v_course_progress` gives each student's best attempt per course (done or in progress), which the audit and the AI tools share. |
+| Audit log | A PL/pgSQL trigger `audit_row()` writes inserts, deletes and changed columns of updates to `audit_log` (JSONB), skipping password hashes and file bytes. The app tags each connection with `campuscore.user_id` so the trigger knows who made the change. |
+| Secrets | Password-reset tokens are stored as SHA-256 hashes; calendar feed tokens are random UUIDs that can be regenerated. |

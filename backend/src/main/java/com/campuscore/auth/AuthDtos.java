@@ -18,7 +18,13 @@ public final class AuthDtos {
             @Past LocalDate dateOfBirth,
             Long programId) {}
 
-    public record UserDto(Long id, String email, String fullName, Role role, String department, Long studentId) {}
+    public record UserDto(Long id, String email, String fullName, Role role, String department, Long studentId, String language) {}
+
+    public record ForgotPasswordRequest(@NotBlank @Email String email) {}
+
+    public record ResetPasswordRequest(@NotBlank String token, @NotBlank @Size(min = 8, message = "must be at least 8 characters") String password) {}
+
+    public record LanguageRequest(@NotBlank String language) {}
 
     public record TokenResponse(String token, UserDto user) {}
 }

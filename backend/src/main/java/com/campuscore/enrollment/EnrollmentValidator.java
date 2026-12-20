@@ -10,7 +10,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 /**
- * Enrollment business rules ENR-01 … ENR-08. Collects every violation rather than stopping
+ * Enrollment business rules ENR-01 … ENR-08, ENR-12 (holds) and ENR-13 (appointments). Collects every violation rather than stopping
  * at the first, so the student sees all problems with a request at once.
  */
 @Component
@@ -48,8 +48,10 @@ public class EnrollmentValidator {
         if (alreadyPassed) {
             v.add(new RuleViolation("ENR-05", section.getCourse().getCode() + " has already been completed"));
         }
-        // ENR-06
-        for (CoursePrerequisite prereq : section.getCourse().getPrerequisites()) {
+        // ENR-06 (waived by an approved PREREQUISITE override, OVR-02)
+        java.util.Collection<CoursePrerequisite> prereqs = ctx.hasOverride("PREREQUISITE")
+                ? List.of() : section.getCourse().getPrerequisites();
+        for (CoursePrerequisite prereq : prereqs) {
             GradeScale minimum = grade(ctx, prereq.getMinGrade());
             boolean met = ctx.history().stream()
                     .filter(e -> e.getStatus() == EnrollmentStatus.COMPLETED)
@@ -59,6 +61,12 @@ public class EnrollmentValidator {
                 v.add(new RuleViolation("ENR-06", "Prerequisite " + prereq.getPrerequisite().getCode()
                         + " with grade " + prereq.getMinGrade() + " or better is required"));
             }
+        }
+        // ENR-12
+        ctx.blockingHolds().forEach(h -> v.add(new RuleViolation("ENR-12", "Hold on your record — " + h)));
+        // ENR-13
+        if (ctx.appointmentOpensAt() != null && ctx.now().isBefore(ctx.appointmentOpensAt())) {
+            v.add(new RuleViolation("ENR-13", "Your enrollment appointment opens " + ctx.appointmentOpensAt()));
         }
         v.addAll(scheduleAndLoad(ctx));
         return v;

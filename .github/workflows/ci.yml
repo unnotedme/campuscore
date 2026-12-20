@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (JUnit + integration tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: campuscore_test
+          POSTGRES_USER: campuscore
+          POSTGRES_PASSWORD: campuscore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U campuscore" --health-interval 5s --health-retries 20
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/campuscore_test
+      DB_USER: campuscore
+      DB_PASSWORD: campuscore
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - name: mvn verify (unit tests, then integration tests against PostgreSQL)
+        working-directory: backend
+        run: mvn -B verify
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
+
+  frontend:
+    name: Frontend (type-check + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - working-directory: frontend
+        run: npm ci && npm run build
+
+  e2e:
+    name: End-to-end + accessibility (Playwright + axe)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: campuscore
+          POSTGRES_USER: campuscore
+          POSTGRES_PASSWORD: campuscore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U campuscore" --health-interval 5s --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/campuscore
+      DB_USER: campuscore
+      DB_PASSWORD: campuscore
+      CAMPUSCORE_AI_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Start the backend with demo data
+        working-directory: backend
+        run: |
+          mvn -B -q -DskipTests package
+          nohup java -jar target/campuscore-backend-*.jar > backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/api/auth/sso && break; sleep 2; done
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Run end-to-end tests
+        working-directory: frontend
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            backend/backend.log

@@ -17,9 +17,14 @@ public class AuthService {
     private final StudentService studentService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AccountSecurity security;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     public AuthService(AppUserRepository users, StudentRepository students, StudentService studentService,
-                       PasswordEncoder passwordEncoder, JwtService jwtService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService, AccountSecurity security,
+                       org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+        this.security = security;
+        this.jdbc = jdbc;
         this.users = users;
         this.students = students;
         this.studentService = studentService;
@@ -30,8 +35,13 @@ public class AuthService {
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest request) {
         AppUser user = users.findByEmailIgnoreCase(request.email().trim())
-                .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
                 .orElseThrow(() -> new BadCredentialsException("Invalid e-mail or password"));
+        security.checkNotLocked(user.getId());                                  // SEC-02
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            security.recordFailure(user.getId());
+            throw new BadCredentialsException("Invalid e-mail or password");
+        }
+        security.recordSuccess(user.getId());
         return new TokenResponse(jwtService.issue(user), toDto(user));
     }
 
@@ -48,6 +58,25 @@ public class AuthService {
         return new TokenResponse(jwtService.issue(user), toDto(user));
     }
 
+    /** I18N-01: the interface language is remembered per user. */
+    @Transactional
+    public UserDto setLanguage(long userId, String language) {
+        if (!java.util.List.of("en", "es").contains(language)) throw new BusinessRuleException("I18N-01", "Supported languages: en, es");
+        jdbc.sql("UPDATE app_user SET preferred_language = ? WHERE id = ?").params(language, userId).update();
+        return me(userId);
+    }
+
+    /** SSO-02: the identity provider vouched for this person; link by subject, else by e-mail on first sign-in. */
+    @Transactional
+    public java.util.Optional<TokenResponse> ssoLogin(String subject, String email) {
+        java.util.Optional<Long> id = jdbc.sql("SELECT id FROM app_user WHERE sso_subject = ?").param(subject).query(Long.class).optional();
+        if (id.isEmpty() && email != null) {
+            id = jdbc.sql("SELECT id FROM app_user WHERE lower(email) = lower(?) AND sso_subject IS NULL").param(email).query(Long.class).optional();
+            id.ifPresent(uid -> jdbc.sql("UPDATE app_user SET sso_subject = ? WHERE id = ?").params(subject, uid).update());
+        }
+        return id.flatMap(users::findById).map(u -> new TokenResponse(jwtService.issue(u), toDto(u)));
+    }
+
     @Transactional(readOnly = true)
     public UserDto me(long userId) {
         return toDto(users.findById(userId).orElseThrow(() -> new NotFoundException("User", userId)));
@@ -56,6 +85,8 @@ public class AuthService {
     UserDto toDto(AppUser u) {
         Long studentId = u.getRole() == Role.STUDENT
                 ? students.findByUserId(u.getId()).map(s -> s.getId()).orElse(null) : null;
-        return new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), studentId);
+        String language = u.getId() == null ? "en" : jdbc.sql("SELECT preferred_language FROM app_user WHERE id = ?")
+                .param(u.getId()).query(String.class).optional().orElse("en");
+        return new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), studentId, language);
     }
 }

@@ -62,6 +62,11 @@ public class GradeService {
                 throw new BusinessRuleException("GRD-02", e.getStudent().getUser().getFullName()
                         + " is " + e.getStatus() + " in " + e.getSection().label() + " and cannot receive a grade");
             }
+            if (!actorIsAdmin && e.getStatus() == EnrollmentStatus.COMPLETED
+                    && e.getSection().getTerm().hasEndedBy(java.time.LocalDate.now(clock)) && !letter.equals(e.getGrade())) {
+                throw new BusinessRuleException("GCR-01", e.getSection().getTerm().getName()
+                        + " has ended: submit a grade change request to the registrar instead");
+            }
             e.complete(letter, clock.instant());
             affected.add(e.getStudent());
             notifications.notify(e.getStudent().getUser().getId(), "GRADE_POSTED",

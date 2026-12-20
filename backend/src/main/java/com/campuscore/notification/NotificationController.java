@@ -10,10 +10,32 @@ import org.springframework.web.bind.annotation.*;
 public class NotificationController {
     private final NotificationService notifications;
     private final CurrentUser currentUser;
+    private final NotificationPreferences preferences;
+    private final MailGateway mail;
 
-    public NotificationController(NotificationService notifications, CurrentUser currentUser) {
+    public NotificationController(NotificationService notifications, CurrentUser currentUser,
+                                  NotificationPreferences preferences, MailGateway mail) {
         this.notifications = notifications;
         this.currentUser = currentUser;
+        this.preferences = preferences;
+        this.mail = mail;
+    }
+
+    @GetMapping("/preferences")
+    public List<NotificationPreferences.Preference> preferences() {
+        return preferences.all(currentUser.id());
+    }
+
+    @PutMapping("/preferences")
+    public List<NotificationPreferences.Preference> savePreferences(@RequestBody List<NotificationPreferences.Preference> prefs) {
+        return preferences.save(currentUser.id(), prefs);
+    }
+
+    /** Development aid: the last emails the system tried to send (shown to the registrar only). */
+    @GetMapping("/outbox")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public List<MailGateway.OutboxMessage> outbox() {
+        return mail.outbox();
     }
 
     @GetMapping

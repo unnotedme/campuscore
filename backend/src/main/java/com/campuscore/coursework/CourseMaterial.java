@@ -21,6 +21,8 @@ public class CourseMaterial {
     @Column(name = "size_bytes")
     private Long sizeBytes;
     private byte[] data;
+    @Column(name = "storage_key")
+    private String storageKey;
     @Column(name = "uploaded_by", nullable = false)
     private Long uploadedBy;
     @Column(name = "uploaded_at", nullable = false)
@@ -49,6 +51,14 @@ public class CourseMaterial {
     public String getContentType() { return contentType; }
     public Long getSizeBytes() { return sizeBytes; }
     public byte[] getData() { return data; }
+    public String getStorageKey() { return storageKey; }
+    public boolean hasFile() { return data != null || storageKey != null; }
+
+    /** FIL-01: the bytes now live in external storage under this key. */
+    public void movedToStorage(String key) {
+        this.storageKey = key;
+        this.data = null;
+    }
     public Long getUploadedBy() { return uploadedBy; }
     public Instant getUploadedAt() { return uploadedAt; }
 }

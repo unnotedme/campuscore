@@ -72,6 +72,82 @@ public class ClaudeGateway {
         return text.isEmpty() ? Optional.empty() : Optional.of(text);
     }
 
+    /** Runs one tool call for the conversation loop. */
+    public interface ToolRunner {
+        AiTools.Outcome run(String name, java.util.Map<?, ?> input);
+    }
+
+    /**
+     * AI-05/06: a manual tool-use loop with streaming. Text is passed to onText as it arrives; every tool call is
+     * executed by the caller-supplied runner (which only reads data, or records a suggestion for the user).
+     * Returns the final text, or empty if the model declined.
+     */
+    public Optional<String> converse(String system, List<Turn> conversation, List<com.anthropic.models.beta.messages.BetaTool> tools,
+                                     ToolRunner runner, java.util.function.Consumer<String> onText) {
+        MessageCreateParams.Builder params = MessageCreateParams.builder()
+                .model(model)
+                .maxTokens(maxTokens)
+                .system(system)
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
+                .fallbacksDefault()
+                .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01);
+        tools.forEach(params::addTool);
+        for (Turn t : conversation) {
+            if (t.role().equals("assistant")) params.addAssistantMessage(t.content());
+            else params.addUserMessage(t.content());
+        }
+        StringBuilder all = new StringBuilder();
+        for (int round = 0; round < 6; round++) {
+            com.anthropic.helpers.BetaMessageAccumulator acc = com.anthropic.helpers.BetaMessageAccumulator.create();
+            try (com.anthropic.core.http.StreamResponse<com.anthropic.models.beta.messages.BetaRawMessageStreamEvent> stream =
+                         client().beta().messages().createStreaming(params.build())) {
+                stream.stream()
+                        .peek(acc::accumulate)
+                        .flatMap(e -> e.contentBlockDelta().stream())
+                        .flatMap(d -> d.delta().text().stream())
+                        .forEach(d -> {
+                            all.append(d.text());
+                            onText.accept(d.text());
+                        });
+            }
+            BetaMessage message = acc.message();
+            BetaStopReason stop = message.stopReason().orElse(null);
+            if (BetaStopReason.REFUSAL.equals(stop)) {
+                log.info("Claude declined an assistant request");
+                return Optional.empty();
+            }
+            if (BetaStopReason.PAUSE_TURN.equals(stop)) {        // server paused a long turn: send it back to continue
+                params.addMessage(message);
+                continue;
+            }
+            if (!BetaStopReason.TOOL_USE.equals(stop)) break;
+            List<com.anthropic.models.beta.messages.BetaContentBlockParam> results = new java.util.ArrayList<>();
+            for (var block : message.content()) {
+                block.toolUse().ifPresent(use -> {
+                    java.util.Map<?, ?> input;
+                    try {
+                        input = use._input().convert(java.util.Map.class);
+                    } catch (RuntimeException e) {
+                        input = null;
+                    }
+                    AiTools.Outcome out = input == null ? new AiTools.Outcome("Tool input was not valid JSON", true, List.of())
+                            : runner.run(use.name(), input);
+                    results.add(com.anthropic.models.beta.messages.BetaContentBlockParam.ofToolResult(
+                            com.anthropic.models.beta.messages.BetaToolResultBlockParam.builder()
+                                    .toolUseId(use.id()).content(out.text()).isError(out.error()).build()));
+                });
+            }
+            params.addMessage(message);
+            params.addUserMessageOfContentBlockParams(results);
+            if (all.length() > 0 && !all.toString().endsWith("\n")) {
+                all.append("\n\n");
+                onText.accept("\n\n");
+            }
+        }
+        String text = all.toString().trim();
+        return text.isEmpty() ? Optional.empty() : Optional.of(text);
+    }
+
     private AnthropicClient client() {
         AnthropicClient c = client;
         if (c == null) {

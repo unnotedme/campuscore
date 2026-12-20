@@ -17,7 +17,11 @@ public class GradeController {
     private final StudentService students;
     private final CurrentUser currentUser;
 
-    public GradeController(GradeService grades, StudentService students, CurrentUser currentUser) {
+    private final com.campuscore.student.StudentAccess studentAccess;
+
+    public GradeController(GradeService grades, StudentService students, CurrentUser currentUser,
+                           com.campuscore.student.StudentAccess studentAccess) {
+        this.studentAccess = studentAccess;
         this.grades = grades;
         this.students = students;
         this.currentUser = currentUser;
@@ -41,8 +45,9 @@ public class GradeController {
     }
 
     @GetMapping("/transcript/{studentId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','ADVISOR')")
     public Transcript transcript(@PathVariable long studentId) {
+        studentAccess.requireView(studentId);
         return grades.transcript(studentId);
     }
 }

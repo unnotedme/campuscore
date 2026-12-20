@@ -19,6 +19,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,11 +37,13 @@ public class AiContextBuilder {
     private final CatalogService catalog;
     private final ReportingService reporting;
     private final Clock clock;
+    private final JdbcClient jdbc;
 
     public AiContextBuilder(AppUserRepository users, StudentRepository students, EnrollmentRepository enrollments,
                             ClassSectionRepository sections, CourseworkService coursework,
                             AcademicRecordRepository records, CatalogService catalog, ReportingService reporting,
-                            Clock clock) {
+                            Clock clock, JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.users = users;
         this.students = students;
         this.enrollments = enrollments;
@@ -60,6 +63,7 @@ public class AiContextBuilder {
         return switch (user.getRole()) {
             case STUDENT -> forStudent(user, today);
             case PROFESSOR -> forProfessor(user, today);
+            case ADVISOR -> forAdvisor(user, today);
             case ADMIN -> forAdmin(user, today);
         };
     }
@@ -71,6 +75,17 @@ public class AiContextBuilder {
                 "Program: " + (s.getProgram() == null ? "none" : s.getProgram().getName()),
                 "Status: " + s.getStatus(),
                 "Cumulative GPA: " + (gpa.gpa() == null ? "n/a" : gpa.gpa()) + ", units earned: " + gpa.unitsEarned());
+        profile = new ArrayList<>(profile);
+        profile.addAll(jdbc.sql("""
+                SELECT 'Hold on record (' || hold_type || '): ' || reason || CASE WHEN blocks_enrollment THEN ' — blocks enrollment' ELSE '' END
+                FROM student_hold WHERE student_id = ? AND released_at IS NULL""").param(s.getId()).query(String.class).list());
+        jdbc.sql("SELECT balance, past_due FROM v_account_balance WHERE student_id = ?").param(s.getId())
+                .query((rs, i) -> "Account balance: " + rs.getBigDecimal(1) + " (past due " + rs.getBigDecimal(2) + ")")
+                .optional().ifPresent(profile::add);
+        jdbc.sql("""
+                SELECT 'Planned: ' || t.code || ' ' || string_agg(c.code, ', ' ORDER BY c.code) FROM academic_plan_item p
+                JOIN term t ON t.id = p.term_id JOIN course c ON c.id = p.course_id WHERE p.student_id = ? GROUP BY t.code, t.start_date ORDER BY t.start_date""")
+                .param(s.getId()).query(String.class).list().forEach(profile::add);
 
         List<String> classes = new ArrayList<>();
         for (Enrollment e : enrollments.findAllActiveForStudent(s.getId())) {
@@ -134,6 +149,22 @@ public class AiContextBuilder {
         catalog.currentTerm().ifPresent(t -> profile.add("Current term: " + t.getName() + " (drop deadline "
                 + t.getDropDeadline() + ", enrollment closes " + t.getEnrollmentClose() + ")"));
         return new AiContext("administrator", user.getFullName(), today, profile, List.of(), List.of(), List.of(),
+                List.of(), List.of());
+    }
+
+    private AiContext forAdvisor(AppUser user, String today) {
+        List<String> profile = jdbc.sql("""
+                SELECT u.full_name || ' (' || st.student_number || ', ' || COALESCE(p.code, 'no program') || ', ' || st.status
+                       || ', GPA ' || COALESCE(g.gpa::text, 'n/a') || ', ' || g.units_earned || ' units'
+                       || CASE WHEN ap.status = 'SUBMITTED' THEN ', plan waiting for review' ELSE '' END
+                       || CASE WHEN EXISTS (SELECT 1 FROM student_hold h WHERE h.student_id = st.id AND h.released_at IS NULL)
+                               THEN ', has an active hold' ELSE '' END || ')'
+                FROM student st JOIN app_user u ON u.id = st.user_id LEFT JOIN academic_program p ON p.id = st.program_id
+                LEFT JOIN v_student_gpa g ON g.student_id = st.id LEFT JOIN academic_plan ap ON ap.student_id = st.id
+                WHERE st.advisor_id = ? ORDER BY u.full_name""").param(user.getId()).query(String.class).list();
+        List<String> lines = new ArrayList<>();
+        profile.forEach(l -> lines.add("Advisee: " + l));
+        return new AiContext("academic advisor", user.getFullName(), today, lines, List.of(), List.of(), List.of(),
                 List.of(), List.of());
     }
 

@@ -61,14 +61,19 @@ public class CalendarService {
         if (!from.isBefore(to) || Duration.between(from, to).toDays() > 92) {
             throw new IllegalArgumentException("Range must be positive and at most 92 days");
         }
-        long me = currentUser.id();
+        return itemsFor(currentUser.id(), currentUser.isStudent(), currentUser.isProfessor(), from, to);
+    }
+
+    /** Used by the signed-in calendar and by the private iCal feed (CAL-03), which has no JWT. */
+    @Transactional(readOnly = true)
+    public List<CalendarItem> itemsFor(long me, boolean student, boolean professor, Instant from, Instant to) {
         ZoneId zone = clock.getZone();
         List<CalendarItem> out = new ArrayList<>();
 
-        List<ClassSection> mySections = mySections(me);
+        List<ClassSection> mySections = mySections(me, student, professor);
         for (ClassSection s : mySections) out.addAll(meetings(s, from, to, zone));
 
-        List<AssignmentDto> due = currentUser.isStudent()
+        List<AssignmentDto> due = student
                 ? students.findByUserId(me).map(st -> coursework.upcomingForStudent(st.getId(), from, to)).orElse(List.of())
                 : coursework.forSections(mySections.stream().map(ClassSection::getId).toList(), from, to);
         for (AssignmentDto a : due) {
@@ -112,13 +117,13 @@ public class CalendarService {
         events.delete(e);
     }
 
-    private List<ClassSection> mySections(long me) {
-        if (currentUser.isStudent()) {
+    private List<ClassSection> mySections(long me, boolean student, boolean professor) {
+        if (student) {
             return students.findByUserId(me).map(st -> enrollments.findAllActiveForStudent(st.getId()).stream()
                     .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)
                     .map(e -> e.getSection()).toList()).orElse(List.of());
         }
-        if (currentUser.isProfessor()) return sections.findByInstructorIdOrderByTermStartDateDescCourseCodeAsc(me);
+        if (professor) return sections.findByInstructorIdOrderByTermStartDateDescCourseCodeAsc(me);
         return List.of();
     }
 

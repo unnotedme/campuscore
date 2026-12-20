@@ -23,6 +23,8 @@ public class Submission {
     @Column(name = "content_type")
     private String contentType;
     private byte[] data;
+    @Column(name = "storage_key")
+    private String storageKey;
     @Column(name = "submitted_at", nullable = false)
     private Instant submittedAt;
     @Column(nullable = false)
@@ -46,6 +48,7 @@ public class Submission {
             this.fileName = fileName;
             this.contentType = contentType;
             this.data = data;
+            this.storageKey = null;
         }
         this.submittedAt = now;
         this.late = now.isAfter(assignment.getDueAt());
@@ -66,6 +69,14 @@ public class Submission {
     public String getFileName() { return fileName; }
     public String getContentType() { return contentType; }
     public byte[] getData() { return data; }
+    public String getStorageKey() { return storageKey; }
+    public boolean hasFile() { return data != null || storageKey != null; }
+
+    /** FIL-01: the bytes now live in external storage under this key. */
+    public void movedToStorage(String key) {
+        this.storageKey = key;
+        this.data = null;
+    }
     public Instant getSubmittedAt() { return submittedAt; }
     public boolean isLate() { return late; }
     public BigDecimal getScore() { return score; }

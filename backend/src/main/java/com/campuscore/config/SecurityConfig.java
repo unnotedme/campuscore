@@ -32,6 +32,39 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /**
+     * SSO-01: OpenID Connect sign-in lives on its own chain (it needs a short session for the OAuth "state").
+     * When SSO is off, or no identity provider is configured, these paths simply return 404.
+     */
+    @Bean
+    @org.springframework.core.annotation.Order(1)
+    SecurityFilterChain sso(HttpSecurity http, com.campuscore.auth.SsoProperties sso,
+                            org.springframework.beans.factory.ObjectProvider<org.springframework.security.oauth2.client.registration.ClientRegistrationRepository> clients,
+                            com.campuscore.auth.AuthService auth,
+                            @Value("${campuscore.app-url:http://localhost:5173}") String appUrl) throws Exception {
+        http.securityMatcher("/oauth2/**", "/login/oauth2/**").csrf(c -> c.disable());
+        var registrations = clients.getIfAvailable();
+        if (!sso.enabled() || registrations == null) {
+            return http.authorizeHttpRequests(a -> a.anyRequest().denyAll())
+                    .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> res.sendError(404))).build();
+        }
+        return http
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+                .oauth2Login(o -> o
+                        .clientRegistrationRepository(registrations)
+                        .successHandler((req, res, authentication) -> {
+                            var principal = (org.springframework.security.oauth2.core.user.OAuth2User) authentication.getPrincipal();
+                            String subject = authentication.getName();
+                            String email = principal.getAttribute("email");
+                            req.getSession().invalidate();
+                            res.sendRedirect(auth.ssoLogin(subject, email)
+                                    .map(t -> appUrl + "/sso#token=" + t.token())
+                                    .orElse(appUrl + "/login?sso=no-account"));
+                        })
+                        .failureHandler((req, res, ex) -> res.sendRedirect(appUrl + "/login?sso=failed")))
+                .build();
+    }
+
     @Bean
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http
@@ -39,7 +72,9 @@ public class SecurityConfig {
                 .cors(cors -> {})
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register",
+                                "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/sso", "/api/calendar/feed/**", "/api/verify/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/catalog/**").permitAll()
                         .requestMatchers("/api/reports/**", "/api/settings/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()

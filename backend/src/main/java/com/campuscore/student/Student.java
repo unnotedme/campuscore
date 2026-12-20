@@ -43,6 +43,9 @@ public class Student {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(name = "advisor_id")
+    private Long advisorId;
+
     protected Student() {}
 
     public Student(AppUser user, String studentNumber) {
@@ -53,6 +56,7 @@ public class Student {
     @PreUpdate
     void touch() { this.updatedAt = Instant.now(); }
 
+    public Long getAdvisorId() { return advisorId; }
     public Long getId() { return id; }
     public AppUser getUser() { return user; }
     public String getStudentNumber() { return studentNumber; }

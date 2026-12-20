@@ -5,13 +5,22 @@ programs and course catalogue, enrollment with waitlists and business-rule valid
 transcripts, student status lifecycle, coursework (documents, homework, tests), student ↔ professor
 chat, calendar and notifications, administrative reporting, and an AI assistant powered by Claude.
 
+It also covers advising and records: degree audit and multi-term academic plans with advisor approval,
+holds, enrollment appointments, permission (override) requests, weighted gradebooks, attendance,
+announcements, anonymous course evaluations, grade-change approval, a tuition ledger with automatic
+financial holds, term rollover, a database-level audit log, PDF transcripts with public verification,
+a schedule builder, iCal feeds, real-time updates over WebSockets, e-mail, password reset and lockout,
+optional single sign-on, file storage on disk or S3, and English/Spanish.
+
 | Layer | Technology |
 |---|---|
 | API | Java 21, Spring Boot 3.5 (Web, Data JPA, Security / OAuth2 resource server with JWT, Validation) |
 | Database | PostgreSQL, schema versioned with Flyway |
 | Frontend | React 19 + TypeScript, Vite, React Router |
-| AI | Anthropic Java SDK (`claude-opus-5-5`) |
-| Tests | JUnit 5, Mockito, AssertJ, Spring MockMvc against PostgreSQL |
+| AI | Anthropic Java SDK (`claude-opus-5-5`, tool use, streaming) |
+| Extras | WebSockets, Spring Mail, OpenPDF, AWS SDK (S3), springdoc OpenAPI, OAuth2/OIDC client |
+| Tests | JUnit 5, Mockito, AssertJ, Spring MockMvc against PostgreSQL; Playwright + axe-core end to end |
+| Delivery | Dockerfiles, docker-compose (PostgreSQL, Mailpit), GitHub Actions |
 
 ## What it demonstrates
 
@@ -24,7 +33,22 @@ chat, calendar and notifications, administrative reporting, and an AI assistant 
   conflicts, unit caps, probation caps), FIFO waitlists with re-validated auto-promotion, late-drop `W` grades,
   a status state machine, automatic probation from GPA, graduation checks.
 - **System configuration** — rule parameters live in `system_setting` and are editable in the admin UI.
-- **Testing** — 62 unit tests (pure rule engine with a fixed clock, Mockito service tests) + 15 API integration tests.
+- **Testing** — 77 unit tests (rule engine, degree audit, gradebook maths, schedule builder, iCal output) + 40 API
+  integration tests against PostgreSQL + 49 Playwright end-to-end tests that run axe on every screen for every role.
+
+## User interface
+
+- **Responsive** for phones (< 640 px), tablets (640–1023 px) and desktops. Tables collapse into labelled cards on
+  phones; messages switch between list and conversation views.
+- **Hamburger navigation** everywhere: on phones and tablets it opens a modal drawer (focus moves in, Escape closes,
+  the page behind is inert); on desktop it shows or hides a docked sidebar, and the choice is remembered.
+- **Accessibility (WCAG 2.2 AA)**: skip link, landmarks, one `h1` per page with focus moved to it on navigation,
+  per-page titles, labelled controls, ARIA tabs with arrow keys, live regions for results and errors, visible focus,
+  4.5:1 text contrast, 44 px touch targets, reduced-motion and forced-colours support. Every screen was checked
+  with axe-core for every role at phone and desktop sizes with zero violations; the Playwright suite keeps it that way.
+- **Real time**: notifications and messages arrive over a WebSocket (`/ws`), with a toast and live badges.
+- **Languages**: English and Spanish for navigation, sign-in and common controls; the choice is saved on the
+  account and sets `<html lang>`. Page content is English for now.
 
 ## Running locally
 
@@ -44,6 +68,27 @@ cd frontend && npm install && npm run dev
 
 Open http://localhost:5173. Flyway creates the schema and loads demo data on first start
 (the `prod` profile skips demo data). Database settings: `DB_URL`, `DB_USER`, `DB_PASSWORD`.
+API documentation: http://localhost:8080/swagger-ui.html.
+
+### With Docker
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8081. E-mails the app sends (password resets, notifications) appear in Mailpit at
+http://localhost:8025. Set `CAMPUSCORE_JWT_SECRET` (and optionally `ANTHROPIC_API_KEY` with
+`CAMPUSCORE_AI_ENABLED=true`) in your shell or a `.env` file first.
+
+### Optional configuration
+
+| Setting | What it does |
+|---|---|
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, … | Send e-mail over SMTP. Without it, e-mails are logged and kept in the registrar's outbox (`GET /api/notifications/outbox`). |
+| `CAMPUSCORE_STORAGE` = `db` \| `filesystem` \| `s3` | Where uploaded files go. `filesystem` uses `CAMPUSCORE_STORAGE_ROOT`; `s3` uses `CAMPUSCORE_S3_BUCKET`, `CAMPUSCORE_S3_REGION` and optionally `CAMPUSCORE_S3_ENDPOINT` (MinIO, R2). AWS credentials come from the standard AWS chain. |
+| `CAMPUSCORE_SSO_ENABLED=true` + `spring.security.oauth2.client.registration.campus.*` | Adds "Sign in with your campus account" (OpenID Connect). Users are matched by e-mail; the token comes back in the URL fragment. |
+| `CAMPUSCORE_APP_URL`, `CAMPUSCORE_API_URL` | Base URLs used in e-mails, the iCal feed link and PDFs. |
+| `CAMPUSCORE_INSTITUTION` | Name printed on transcripts and letters. |
 
 ### Demo accounts (password `password123`)
 
@@ -53,8 +98,10 @@ Open http://localhost:5173. Flyway creates the schema and loads demo data on fir
 | `david@campuscore.edu` | Student, #1 on the CS201 waitlist | Gets promoted when Chloe (`chloe@…`) drops CS201 |
 | `emma@campuscore.edu` | Student on probation | Reduced unit cap; shows up in the at-risk report |
 | `farid@campuscore.edu` | Applicant | Cannot enroll until the registrar admits them |
-| `mchen@campuscore.edu` | Professor (CS) | Grade Big-O submissions, publish assignments, post final grades |
-| `admin@campuscore.edu` | Registrar | Students & status changes, sections, reports + CSV, settings |
+| `ben@campuscore.edu` | Student | Has a pending prerequisite request for CS301 |
+| `mchen@campuscore.edu` | Professor (CS) | Grade with **AI draft** feedback, gradebook weights, attendance, announcements, approve Ben's request |
+| `lwong@campuscore.edu` | Advisor | Review Ana's submitted plan, write notes, release Emma's advising hold |
+| `admin@campuscore.edu` | Registrar | Students, finance (Emma is past due), grade changes, appointments, rollover, audit log, reports with charts |
 
 Demo dates are relative to the day the database was created, so there is always an open
 enrollment window and upcoming deadlines.
@@ -63,14 +110,19 @@ enrollment window and upcoming deadlines.
 
 The assistant sends Claude a snapshot of the signed-in user's own data (classes, deadlines,
 submission state, grades, or for professors what needs grading) and answers planning questions.
-It is read-only by design. Credentials are read from the environment by the Anthropic SDK:
+It can also use tools: search the catalogue, build conflict-free timetables, read the degree audit,
+and offer one-click buttons ("Enroll in CS301-01, BUS510-01", "Add MATH201 to Fall 2027"). It never
+changes anything itself: the button calls the normal API, so every enrollment rule still applies.
+Answers stream in as they are written (Server-Sent Events). Professors can ask for a draft of feedback
+on a submission, which they edit before saving. Credentials are read from the environment by the Anthropic SDK:
 
 ```bash
 export ANTHROPIC_API_KEY=...
 ```
 
 Without credentials, or with `CAMPUSCORE_AI_ENABLED=false`, the endpoint returns a rule-based
-summary instead of failing (requirement AI-03). Model: `CAMPUSCORE_AI_MODEL` (default `claude-opus-5-5`).
+summary instead of failing (requirement AI-03); common requests (timetables, catalogue search, degree
+progress) still use the same tools offline. Model: `CAMPUSCORE_AI_MODEL` (default `claude-opus-5-5`).
 Requests use server-side refusal fallbacks (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`)
 and low effort, which suits short chat replies.
 
@@ -82,13 +134,27 @@ cd backend && mvn verify
 
 `mvn test` runs the unit tests only. `mvn verify` also runs `*IT` integration tests, which need a
 `campuscore_test` database (`createdb campuscore_test`); it is cleaned and re-migrated on every run.
+With Docker running you can skip the local database and let Testcontainers start one:
+
+```bash
+cd backend && TEST_DB_URL=jdbc:tc:postgresql:16-alpine:///campuscore_test mvn verify
+```
+
+End-to-end and accessibility tests (backend running on :8080 with demo data; Vite starts by itself):
+
+```bash
+cd frontend && npx playwright install chromium && npx playwright test
+```
+
+`PW_CHANNEL=chrome npx playwright test` uses an installed Chrome instead. GitHub Actions
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all three suites on every push.
 
 ## Project layout
 
 ```
 backend/
   src/main/java/com/campuscore/
-    auth/          JWT login, registration, users
+    auth/          JWT login, registration, password reset, lockout, SSO, language
     student/       profiles, status state machine, status history
     catalog/       programs, courses, prerequisites, terms, sections
     enrollment/    EnrollmentValidator (rules ENR-01…08), waitlists, drops
@@ -99,10 +165,22 @@ backend/
     notification/  notifications + scheduled deadline reminders
     reporting/     SQL reports + CSV export
     settings/      configurable business-rule parameters
-    ai/            context builder, Claude gateway, offline fallback
+    ai/            context builder, Claude gateway (tool loop, streaming), tools, offline fallback
+    advising/      advisors, caseloads, advising notes
+    degree/        degree audit (pure logic) and academic plans
+    restriction/   holds, enrollment appointments, permission overrides
+    teaching/      gradebook, grade changes, attendance, announcements, evaluations
+    finance/       tuition ledger, rates, automatic financial holds
+    registrar/     term rollover
+    schedule/      schedule builder (backtracking search)
+    documents/     PDF transcripts / letters and public verification
+    storage/       file storage: database, filesystem or S3
+    live/          WebSocket hub for real-time events
+    audit/         audit log API; the log itself is written by database triggers
   src/main/resources/db/migration   schema + reference data + views
   src/main/resources/db/demo        demo data
 frontend/src/pages                   one file per screen; admin/ for registrar screens
+frontend/e2e                         Playwright end-to-end and axe tests
 docs/                                requirements and data model
 ```
 
@@ -110,7 +188,7 @@ docs/                                requirements and data model
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/me` |
+| Auth | `POST /api/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `GET /api/auth/me`, `PUT /api/auth/me/language`, `GET /api/auth/sso` |
 | Catalogue (public) | `GET /api/catalog/programs`, `/courses`, `/terms`, `/terms/{id}/sections` |
 | Enrollment | `GET/POST /api/enrollments`, `POST /api/enrollments/validate`, `DELETE /api/enrollments/{id}` |
 | Grades | `POST /api/grades`, `GET /api/grades/transcript` |
@@ -118,8 +196,16 @@ docs/                                requirements and data model
 | Messaging | `/api/conversations`, `/api/conversations/{id}/messages` |
 | Calendar | `GET /api/calendar?from&to`, `POST /api/calendar/events` |
 | Notifications | `GET /api/notifications`, `POST /api/notifications/read-all` |
-| AI | `POST /api/ai/chat`, `GET /api/ai/history` |
-| Admin | `/api/students`, `/api/students/{id}/status`, `/api/admin/{programs,courses,terms,sections}`, `/api/reports/{id}[/csv]`, `/api/settings` |
+| AI | `POST /api/ai/chat`, `POST /api/ai/chat/stream` (SSE), `POST /api/ai/feedback-draft/{submissionId}`, `GET /api/ai/history` |
+| Degree & plan | `GET /api/degree/me/audit`, `/me/plan`, `POST /me/plan/submit`, `/api/degree/students/{id}/plan/items`, `/plan/review` |
+| Advising | `/api/advising/advisees`, `/advisors`, `/students/{id}/notes`, `/students/{id}/advisor`, `/me/notes` |
+| Holds & permissions | `/api/holds/me`, `/api/students/{id}/holds`, `/api/holds/{id}/release`, `/api/overrides[/me]`, `/api/overrides/{id}/decision`, `/api/appointments/me` |
+| Teaching | `/api/sections/{id}/categories`, `/gradebook`, `/my-grade`, `/attendance`, `/announcements`, `/evaluation[-results]`, `/api/grade-changes` |
+| Finance | `/api/account/me`, `/api/students/{id}/account`, `/api/admin/finance/{balances,rates,assess/{term},sync-holds}` |
+| Documents | `/api/documents/me/{transcript,enrollment-letter}.pdf`, `/api/students/{id}/…pdf`, public `GET /api/verify/{code}` |
+| Schedule & calendar | `POST /api/schedule-builder`, `GET /api/calendar/feed-url`, public `GET /api/calendar/feed/{token}.ics` |
+| Live updates | WebSocket `/ws?token=…` (pushes `notification` and `message` events) |
+| Admin | `/api/students`, `/api/students/{id}/status`, `/api/admin/{programs,courses,terms,sections,appointments,rollover,audit}`, `/api/reports/{id}[/csv]`, `/api/settings`, `/api/notifications/outbox` |
 
 Business-rule violations return HTTP 422 with every violated rule:
 
@@ -129,9 +215,10 @@ Business-rule violations return HTTP 422 with every violated rule:
                   { "rule": "ENR-07", "message": "Time conflict with STAT200-01 (F 09:00–12:00)" } ] }
 ```
 
-## Possible next steps
+## Known limits
 
-- WebSockets for chat and notifications (currently short-interval polling)
-- Object storage for files (currently `BYTEA`)
-- Degree audit against `program_course` requirements
-- Testcontainers so integration tests don't need a local PostgreSQL
+- Single sign-on is OpenID Connect only (no SAML), and needs an identity provider to try.
+- Real-time updates use an in-app WebSocket; there is no browser push (VAPID) when the tab is closed.
+- Spanish covers navigation, sign-in and common controls, not every page's content.
+- The Docker images, S3 storage, SSO and the Testcontainers option are written but were not run in
+  the development environment used for this project (no Docker daemon or cloud accounts there).

@@ -1,3 +1,3 @@
 package com.campuscore.auth;
 
-public enum Role { STUDENT, PROFESSOR, ADMIN }
+public enum Role { STUDENT, PROFESSOR, ADVISOR, ADMIN }

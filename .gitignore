@@ -7,3 +7,7 @@ frontend/dist/
 *.iml
 .vscode/
 .env
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
+backend/uploads/

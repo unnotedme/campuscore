@@ -24,6 +24,9 @@ public class Notification {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(nullable = false)
+    private boolean hidden;
+
     protected Notification() {}
 
     public Notification(Long userId, String type, String title, String body, String link, String dedupeKey, Instant createdAt) {

@@ -8,8 +8,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
-    List<Notification> findTop50ByUserIdOrderByCreatedAtDesc(Long userId);
-    long countByUserIdAndReadAtIsNull(Long userId);
+    List<Notification> findTop50ByUserIdAndHiddenFalseOrderByCreatedAtDesc(Long userId);
+    long countByUserIdAndReadAtIsNullAndHiddenFalse(Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE notification SET hidden = TRUE, read_at = :now WHERE dedupe_key = :key", nativeQuery = true)
+    int hideByKey(@Param("key") String key, @Param("now") Instant now);
 
     @Modifying
     @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.readAt is null")

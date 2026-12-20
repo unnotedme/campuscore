@@ -20,6 +20,13 @@ public class CurrentUser {
     public boolean isAdmin() { return role() == Role.ADMIN; }
     public boolean isProfessor() { return role() == Role.PROFESSOR; }
     public boolean isStudent() { return role() == Role.STUDENT; }
+    public boolean isAdvisor() { return role() == Role.ADVISOR; }
+
+    /** The caller's user id, or null when the request is not authenticated (used by the audit hook). */
+    public Long idOrNull() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof Jwt jwt ? Long.valueOf(jwt.getSubject()) : null;
+    }
 
     private Jwt jwt() {
         var auth = SecurityContextHolder.getContext().getAuthentication();

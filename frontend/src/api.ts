@@ -1,7 +1,8 @@
 // Minimal typed client for the CampusCore REST API.
 
-export type Role = "STUDENT" | "PROFESSOR" | "ADMIN";
-export interface User { id: number; email: string; fullName: string; role: Role; department?: string; studentId?: number }
+export type Role = "STUDENT" | "PROFESSOR" | "ADVISOR" | "ADMIN";
+export type Lang = "en" | "es";
+export interface User { id: number; email: string; fullName: string; role: Role; department?: string; studentId?: number; language?: Lang }
 export interface Violation { rule: string; message: string }
 
 export class ApiError extends Error {
@@ -42,7 +43,48 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (type.includes("json") ? res.json() : res.text()) as Promise<T>;
 }
 
+/**
+ * POST that reads a Server-Sent Events reply (AI-06). Calls onEvent for every event as it arrives.
+ * EventSource cannot send a body or headers, so the stream is parsed from fetch().
+ */
+async function stream(path: string, body: unknown, onEvent: (name: string, data: unknown) => void) {
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", Authorization: `Bearer ${tokenStore.get()}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    let err: { code?: string; message?: string } = {};
+    try { err = await res.json(); } catch { /* not JSON */ }
+    throw new ApiError(res.status, err.code ?? String(res.status), err.message ?? res.statusText);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let cut;
+    while ((cut = buffer.search(/\r?\n\r?\n/)) >= 0) {
+      const raw = buffer.slice(0, cut);
+      buffer = buffer.slice(cut).replace(/^\r?\n\r?\n/, "");
+      let name = "message"; const data: string[] = [];
+      for (const line of raw.split(/\r?\n/)) {
+        if (line.startsWith("event:")) name = line.slice(6).trim();
+        else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+      }
+      if (!data.length) continue;
+      const text = data.join("\n");
+      let parsed: unknown = text;
+      try { parsed = JSON.parse(text); } catch { /* plain text */ }
+      onEvent(name, parsed);
+    }
+  }
+}
+
 export const api = {
+  stream,
+  patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
   get: <T,>(p: string) => request<T>("GET", p),
   post: <T,>(p: string, b?: unknown) => request<T>("POST", p, b ?? {}),
   put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
@@ -87,3 +129,23 @@ export function relativeDue(iso: string): string {
   if (h < 24) return `in ${h}h`;
   return `in ${Math.round(h / 24)}d`;
 }
+
+export const money = (n?: number | null) =>
+  n == null ? "—" : n.toLocaleString(undefined, { style: "currency", currency: "USD" });
+
+// ---- DTOs for advising, records and operations
+export interface AuditCourse { courseId: number; code: string; title: string; units: number; progress: "DONE" | "IN_PROGRESS" | "PLANNED" | "MISSING"; grade?: string; termCode?: string; note?: string }
+export interface Requirement { id: number; name: string; description?: string; minCourses?: number; minUnits?: number; minGrade?: string; coursesDone: number; unitsDone: number; outcome: "COMPLETE" | "IN_PROGRESS" | "PLANNED" | "INCOMPLETE"; courses: AuditCourse[] }
+export interface DegreeAudit { programCode: string; programName: string; requiredUnits: number; unitsEarned: number; unitsInProgress: number; unitsPlanned: number; gpa?: number; minGpa: number; gpaMet: boolean; percentComplete: number; eligibleToGraduate: boolean; requirements: Requirement[] }
+export interface PlanItem { id: number; termId: number; termCode: string; termName: string; courseId: number; courseCode: string; courseTitle: string; units: number; warnings: string[] }
+export interface PlanTerm { termId: number; termCode: string; termName: string; units: number; items: PlanItem[] }
+export interface Plan { studentId: number; status: "DRAFT" | "SUBMITTED" | "APPROVED" | "RETURNED"; comment?: string; reviewedBy?: string; terms: PlanTerm[]; warnings: Violation[] }
+export interface Hold { id: number; studentId: number; studentName: string; holdType: string; reason: string; blocksEnrollment: boolean; placedBy?: string; placedAt: string; releasedBy?: string; releasedAt?: string }
+export interface OverrideReq { id: number; studentId: number; studentName: string; sectionId: number; section: string; overrideType: "CAPACITY" | "PREREQUISITE"; reason: string; status: string; requestedAt: string; decidedBy?: string; decisionNote?: string; expiresOn?: string }
+export interface MyAppointment { termId: number; termCode: string; termName: string; opensAt: string; open: boolean; unitsEarned?: number }
+export interface Advisee { studentId: number; studentNumber: string; fullName: string; email: string; programCode?: string; status: string; gpa?: number; unitsEarned?: number; activeHolds: number; planStatus?: string; advisorName?: string }
+export interface AdvisingNote { id: number; body: string; visibleToStudent: boolean; author: string; createdAt: string }
+export interface LedgerEntry { id: number; termCode?: string; kind: string; description: string; amount: number; dueDate?: string; createdAt: string; createdBy?: string }
+export interface Account { studentId: number; studentName: string; balance: number; pastDue: number; nextDueDate?: string; entries: LedgerEntry[] }
+export interface Suggestion { kind: "ENROLL" | "ADD_TO_PLAN"; label: string; reason?: string; termId?: number; courseId?: number; sectionIds?: number[] }
+export interface CategoryScore { categoryId?: number; name: string; weight: number; earned: number; possible: number; percent?: number }

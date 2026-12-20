@@ -97,10 +97,79 @@ Validation runs both as a *preview* ("validate my cart") and on the actual enrol
 
 ### 2.11 System configuration (CFG)
 - **CFG-01** Business-rule parameters are stored in the `system_setting` table and editable by administrators without redeployment:
-  `MAX_UNITS_PER_TERM`, `PROBATION_MAX_UNITS`, `PROBATION_GPA_THRESHOLD`, `GRADUATION_MIN_GPA`, `REMINDER_HOURS_BEFORE`, `WAITLIST_AUTO_PROMOTE`.
+  `MAX_UNITS_PER_TERM`, `PROBATION_MAX_UNITS`, `PROBATION_GPA_THRESHOLD`, `GRADUATION_MIN_GPA`, `REMINDER_HOURS_BEFORE`, `WAITLIST_AUTO_PROMOTE`,
+  `FINANCIAL_HOLD_THRESHOLD`, `ATTENDANCE_RISK_PERCENT`, `OVERRIDE_VALID_DAYS`, `LOGIN_MAX_ATTEMPTS`.
+
+### 2.12 Advising & degree progress (ADV / AUD / PLN)
+- **ADV-01** An advisor sees their caseload (students assigned to them), with plans waiting for review first; the registrar sees all advised students and assigns advisors.
+- **ADV-02** Advisors write notes on a student's record; a note is private unless shared, and a shared note notifies the student.
+- **AUD-01** A program has requirement groups; each group needs a number of courses *or* a number of units from a list.
+- **AUD-02** A course counts toward a group only with a passing grade at or above the group's minimum grade; `W`, `I` and `F` never count.
+- **AUD-03** The audit shows each group as complete, in progress, planned or not yet met, and the student is eligible to graduate when every group is complete, the program's units are earned and the GPA meets `GRADUATION_MIN_GPA`.
+- **PLN-01** Students plan courses into future terms only.
+- **PLN-02** A course appears in a plan once, and not if it is already passed or being taken.
+- **PLN-03** A plan is submitted to the advisor, who approves it or returns it with a comment; any later change returns it to draft.
+- **PLN-04** A planned course whose prerequisite is not passed, in progress or planned in an earlier term is flagged.
+- **PLN-05** A planned term over `MAX_UNITS_PER_TERM` is flagged.
+
+### 2.13 Holds, appointments & permissions (HLD / APT / OVR)
+- **HLD-01** Holds have a type (financial, advising, documents, conduct, registrar), a reason the student can see, and may block enrollment.
+- **HLD-02** Only the registrar places or releases non-advising holds; an advisor may place and release advising holds for their own advisees.
+- **HLD-03** A past-due balance above `FINANCIAL_HOLD_THRESHOLD` places a financial hold automatically; paying it down releases it.
+- **ENR-12** A student with a blocking hold cannot enroll.
+- **APT-01** Each term may have enrollment appointments by units earned; a student may enroll from the time of the highest band they reach.
+- **APT-02** More units earned never means a later appointment.
+- **ENR-13** A student cannot enroll before their appointment time.
+- **OVR-01** Students may ask for a seat in a full class or a prerequisite waiver, with a reason of at least 10 characters; one open request per class and type.
+- **OVR-02** An approved capacity override skips the seat check (ENR-09); a prerequisite override skips ENR-06.
+- **OVR-03** The class's instructor (or the registrar) decides; approval lasts `OVERRIDE_VALID_DAYS` days.
+- **OVR-04** An approval is used once, by the enrollment it allowed.
+
+### 2.14 Teaching tools (GBK / GCR / ATT / ANN / EVL)
+- **GBK-01** Instructors define weighted grade categories per class; weights total at most 100%.
+- **GBK-02** The running score is the weighted average of category percentages; categories with no graded work are left out and the rest re-scaled; uncategorised work gets the leftover weight; missing work after its due date counts as zero.
+- **GBK-03** A suggested letter uses fixed cut-offs (A ≥ 93, A- ≥ 90 … D ≥ 60); the instructor still posts the final grade.
+- **GCR-01** After a term ends, a non-registrar cannot change a final grade directly; they request a change with a reason.
+- **GCR-02** The registrar approves or denies; approval changes the grade and re-checks academic standing.
+- **GCR-03** One pending request per enrollment.
+- **ATT-01** Attendance is taken per class date, never for a future date; saving the same date replaces it.
+- **ATT-02** A student under `ATTENDANCE_RISK_PERCENT` attendance is flagged and appears in the at-risk report.
+- **ANN-01** Class announcements notify every enrolled student.
+- **EVL-01** Each enrolled student may evaluate a class once, from 21 days before the term ends until 60 days after.
+- **EVL-02** Responses are stored without the student's identity.
+- **EVL-03** Results are shown only when at least 3 students have answered.
+
+### 2.15 Finance, records & operations (FIN / DOC / ROL / AUD-LOG)
+- **FIN-01** Tuition rates are per term and degree level: an amount per unit plus a flat fee, with a due date.
+- **FIN-02** The ledger records tuition, fees, payments and adjustments; balance and past-due amount are derived in SQL.
+- **FIN-03** Tuition is recalculated whenever a student's enrolled units change.
+- **FIN-04** The registrar sees balances and records payments.
+- **DOC-01** Students download an official transcript and an enrollment letter as PDF.
+- **DOC-02** Each PDF carries a verification code that anyone can check on a public page.
+- **ROL-01** The registrar copies a term's sections (optionally instructors, appointment bands and grade categories) into another term, with a preview first.
+- **ROL-02** Rollover skips sections that already exist, so running it twice changes nothing.
+- **AUD-LOG-01** Changes to sensitive tables (students, enrollments, scores, holds, overrides, grade changes, ledger, settings, users) are logged by database triggers, so changes made outside the app are logged too.
+- **AUD-LOG-02** Each entry records the signed-in user who made it; password hashes and file contents are never logged.
+
+### 2.16 Self-service, notifications & integration (SEC / NTF / CAL / SCH / SSO / I18N / LIVE / AI)
+- **SEC-01** Users can reset a forgotten password with an e-mailed one-time link that expires after an hour; the reply never reveals whether an address exists.
+- **SEC-02** `LOGIN_MAX_ATTEMPTS` wrong passwords lock the account for 15 minutes.
+- **SSO-01** Optional OpenID Connect sign-in matches users by e-mail.
+- **NTF-04** Users choose, per notification type, whether to get it in the app and by e-mail.
+- **NTF-05** E-mail goes out over SMTP when configured, after the change is committed.
+- **CAL-03** Each user has a private iCal feed URL that can be regenerated to revoke the old one.
+- **SCH-01** The schedule builder combines sections of the chosen courses without time clashes, optionally around the student's current classes.
+- **SCH-02** Options are ranked by fewer days on campus, then fewer gaps, then no waitlists.
+- **I18N-01** The interface is available in English and Spanish; the choice is saved on the account.
+- **LIVE-01** New notifications and messages are pushed to open browser tabs.
+- **AI-04** The assistant can use tools: catalogue search, timetable building and the degree audit.
+- **AI-05** The assistant may offer action buttons (enroll, add to plan); the action runs only when the user presses it, through the normal API and its rules.
+- **AI-06** Answers stream as they are written.
+- **AI-07** Instructors can ask for draft feedback on a submission; it is never saved or sent without their edit.
+- **FIL-01** Uploaded files are stored in the database, on disk or in S3-compatible storage, chosen by configuration.
 
 ## 3. Non-functional requirements
-- **NFR-01 Security** — stateless JWT authentication; role-based authorization (`STUDENT`, `PROFESSOR`, `ADMIN`); passwords stored with BCrypt; users only see their own records unless they are staff.
+- **NFR-01 Security** — stateless JWT authentication; role-based authorization (`STUDENT`, `PROFESSOR`, `ADVISOR`, `ADMIN`); passwords stored with BCrypt; users only see their own records unless they are staff.
 - **NFR-02 Data integrity** — relational constraints (FKs, CHECKs, partial unique indexes) enforce invariants in the database, not only in code.
 - **NFR-03 Schema versioning** — all schema changes are Flyway migrations.
 - **NFR-04 Testability** — business rules are unit-tested with a fixed `Clock`; API flows are integration-tested against PostgreSQL.

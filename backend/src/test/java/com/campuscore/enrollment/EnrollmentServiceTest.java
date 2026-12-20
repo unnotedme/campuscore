@@ -39,6 +39,8 @@ class EnrollmentServiceTest {
     @Mock GradeScaleRepository gradeScaleRepo;
     @Mock SettingsService settings;
     @Mock NotificationService notifications;
+    @Mock RestrictionQueries restrictions;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
 
     EnrollmentService service;
     Term term;
@@ -51,7 +53,7 @@ class EnrollmentServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new EnrollmentService(enrollments, sections, students, gradeScaleRepo, settings,
-                new EnrollmentValidator(), notifications, clock);
+                new EnrollmentValidator(), notifications, restrictions, clock, events);
         term = openTerm();
         section = section(course("CS201", 4), term, "MW", "09:00", "10:30", 2);
         ana = student(StudentStatus.ACTIVE);

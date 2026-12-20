@@ -11,6 +11,9 @@ spring:
       ddl-auto: validate          # Flyway owns the schema (NFR-03)
   flyway:
     locations: classpath:db/migration,classpath:db/demo
+    # Demo data uses versions 100+, so a later schema migration (V3, V4…) is "older" than the demo
+    # data already applied. Allow it to run after the fact; each script is still applied exactly once.
+    out-of-order: true
   servlet:
     multipart:
       max-file-size: 10MB
@@ -34,6 +37,35 @@ campuscore:
     max-tokens: 4000
   reminders:
     cron: "0 */15 * * * *"
+  # Where links in emails, iCal feeds and PDFs point
+  app-url: ${CAMPUSCORE_APP_URL:http://localhost:5173}
+  api-url: ${CAMPUSCORE_API_URL:http://localhost:8080}
+  institution: ${CAMPUSCORE_INSTITUTION:CampusCore University}
+  mail:
+    from: ${CAMPUSCORE_MAIL_FROM:no-reply@campuscore.edu}
+  storage:
+    type: ${CAMPUSCORE_STORAGE:db}            # db | filesystem | s3 (FIL-01)
+    filesystem:
+      root: ${CAMPUSCORE_STORAGE_ROOT:./uploads}
+    s3:
+      bucket: ${CAMPUSCORE_S3_BUCKET:campuscore}
+      region: ${CAMPUSCORE_S3_REGION:us-east-1}
+      endpoint: ${CAMPUSCORE_S3_ENDPOINT:}    # set for MinIO / R2
+  sso:
+    enabled: ${CAMPUSCORE_SSO_ENABLED:false}  # SSO-01: also set spring.security.oauth2.client.registration.campus.*
+    registration-id: campus
+    label: Sign in with your campus account
+  finance:
+    hold-cron: "0 15 2 * * *"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+# Optional SMTP (NTF-05). Without spring.mail.host, emails are logged and kept in the registrar's outbox.
+# spring.mail.host / port / username / password via SPRING_MAIL_HOST etc.
 
 ---
 spring:

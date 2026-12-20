@@ -6,6 +6,8 @@ campuscore:
     enabled: false
   reminders:
     cron: "-"   # disabled; the job is invoked directly in tests
+  finance:
+    hold-cron: "-"
 ---
 spring:
   flyway:

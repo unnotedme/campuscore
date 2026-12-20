@@ -36,11 +36,17 @@ public class EnrollmentService {
     private final SettingsService settings;
     private final EnrollmentValidator validator;
     private final NotificationService notifications;
+    private final RestrictionQueries restrictions;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public EnrollmentService(EnrollmentRepository enrollments, ClassSectionRepository sections,
                              StudentRepository students, GradeScaleRepository gradeScale, SettingsService settings,
-                             EnrollmentValidator validator, NotificationService notifications, Clock clock) {
+                             EnrollmentValidator validator, NotificationService notifications,
+                             RestrictionQueries restrictions, Clock clock,
+                             org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+        this.restrictions = restrictions;
         this.enrollments = enrollments;
         this.sections = sections;
         this.students = students;
@@ -56,8 +62,8 @@ public class EnrollmentService {
     public ValidationResult validate(long studentId, long sectionId) {
         Student student = student(studentId);
         ClassSection section = sections.findById(sectionId).orElseThrow(() -> new NotFoundException("Section", sectionId));
-        List<RuleViolation> violations = validator.validate(context(student, section));
-        return result(section, violations);
+        EnrollmentContext ctx = fullContext(student, section);
+        return result(section, validator.validate(ctx), ctx);
     }
 
     /** ENR-01 … ENR-09. Locks the section row so the seat decision is race-free. */
@@ -65,8 +71,9 @@ public class EnrollmentService {
     public EnrollmentDto enroll(long studentId, long sectionId) {
         Student student = student(studentId);
         ClassSection section = sections.lockById(sectionId).orElseThrow(() -> new NotFoundException("Section", sectionId));
-        List<RuleViolation> violations = validator.validate(context(student, section));
-        ValidationResult preview = result(section, violations);
+        EnrollmentContext ctx = fullContext(student, section);
+        List<RuleViolation> violations = validator.validate(ctx);
+        ValidationResult preview = result(section, violations, ctx);
         if (preview.outcome() == Outcome.REJECT) {
             List<RuleViolation> all = violations.isEmpty()
                     ? List.of(new RuleViolation("ENR-09", section.label() + " and its waitlist are full"))
@@ -78,9 +85,12 @@ public class EnrollmentService {
         Enrollment enrollment;
         long userId = student.getUser().getId();
         if (preview.outcome() == Outcome.ENROLL) {
+            if (preview.seatsAvailable() == 0) restrictions.markUsed(studentId, sectionId, "CAPACITY");   // OVR-02
+            if (ctx.hasOverride("PREREQUISITE")) restrictions.markUsed(studentId, sectionId, "PREREQUISITE");
             enrollment = enrollments.save(new Enrollment(student, section, EnrollmentStatus.ENROLLED, null, now));
             notifications.notify(userId, "ENROLLED", "Enrolled in " + section.label(),
                     "You are enrolled in " + section.getCourse().getTitle() + ".", "/classes/" + section.getId());
+            seatChanged(enrollment);
         } else {
             int position = enrollments.maxWaitlistPosition(sectionId) + 1;
             enrollment = enrollments.save(new Enrollment(student, section, EnrollmentStatus.WAITLISTED, position, now));
@@ -134,6 +144,7 @@ public class EnrollmentService {
         boolean late = !e.getSection().getTerm().isBeforeDropDeadline(today());
         e.drop(!wasWaitlisted && late ? "W" : null, clock.instant());
         if (wasWaitlisted) renumberWaitlist(e.getSection().getId());
+        else seatChanged(e);
     }
 
     /**
@@ -155,6 +166,7 @@ public class EnrollmentService {
                 continue;
             }
             candidate.enroll(clock.instant());
+            seatChanged(candidate);
             free--;
             promoted++;
             notifications.notify(candidate.getStudent().getUser().getId(), "PROMOTED",
@@ -163,6 +175,10 @@ public class EnrollmentService {
         }
         if (promoted > 0) renumberWaitlist(section.getId());
         return promoted;
+    }
+
+    private void seatChanged(Enrollment e) {
+        events.publishEvent(new SeatChangedEvent(e.getStudent().getId(), e.getSection().getTerm().getId()));
     }
 
     private void renumberWaitlist(long sectionId) {
@@ -193,16 +209,24 @@ public class EnrollmentService {
                 ? settings.getInt(SettingKey.PROBATION_MAX_UNITS)
                 : settings.getInt(SettingKey.MAX_UNITS_PER_TERM);
         return new EnrollmentContext(student, section, termSeats, enrollments.findGraded(student.getId()),
-                gradeScale.asMap(), maxUnits, today());
+                gradeScale.asMap(), maxUnits, today(), clock.instant(), List.of(), null, java.util.Set.of());
     }
 
-    private ValidationResult result(ClassSection section, List<RuleViolation> violations) {
+    /** Context including holds, appointment and overrides; waitlist promotion deliberately uses {@link #context}. */
+    EnrollmentContext fullContext(Student student, ClassSection section) {
+        return context(student, section).withRestrictions(
+                restrictions.blockingHolds(student.getId()),
+                restrictions.appointmentOpensAt(student.getId(), section.getTerm().getId()),
+                restrictions.approvedOverrides(student.getId(), section.getId(), today()));
+    }
+
+    private ValidationResult result(ClassSection section, List<RuleViolation> violations, EnrollmentContext ctx) {
         long enrolled = enrollments.countBySectionIdAndStatus(section.getId(), EnrollmentStatus.ENROLLED);
         long waitlisted = enrollments.countBySectionIdAndStatus(section.getId(), EnrollmentStatus.WAITLISTED);
         long seats = Math.max(0, section.getCapacity() - enrolled);
         Outcome outcome;
         if (!violations.isEmpty()) outcome = Outcome.REJECT;
-        else if (seats > 0) outcome = Outcome.ENROLL;
+        else if (seats > 0 || ctx.hasOverride("CAPACITY")) outcome = Outcome.ENROLL;   // OVR-02: capacity override
         else if (waitlisted < section.getWaitlistCapacity()) outcome = Outcome.WAITLIST;   // ENR-09
         else outcome = Outcome.REJECT;
         return new ValidationResult(section.getId(), section.label(), outcome, violations, seats, waitlisted);
