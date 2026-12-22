@@ -26,6 +26,7 @@ erDiagram
     APP_USER ||--o{ NOTIFICATION : ""
     APP_USER ||--o{ CALENDAR_EVENT : "personal"
     APP_USER ||--o{ AI_CHAT_MESSAGE : ""
+    APP_USER ||--o| USER_AVATAR : "profile picture"
 ```
 
 Advising, records and operations (migration `V3`):
@@ -60,6 +61,8 @@ erDiagram
 ```
 
 ## Design notes
+
+- `user_avatar` (V4) keeps the profile picture apart from `app_user`, so loading a user never loads the image. Like other uploads, the bytes stay in the row by default and move to the filesystem or S3 (only `storage_key` kept) when `campuscore.storage.type` says so.
 
 | Concern | Decision |
 |---|---|

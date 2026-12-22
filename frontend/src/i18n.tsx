@@ -31,6 +31,15 @@ const ES: Record<string, string> = {
   "Return": "Devolver", "Submit": "Enviar", "Download": "Descargar", "Send": "Enviar", "Clear chat": "Borrar chat",
   "Mark all as read": "Marcar todo como leído", "Mark as read": "Marcar como leído", "Preferences": "Preferencias",
   "Ask the assistant…": "Pregunta al asistente…", "Thinking…": "Pensando…",
+  // account settings
+  "Account settings": "Configuración de la cuenta", "Profile picture": "Foto de perfil", "Upload a picture": "Subir una foto",
+  "Change picture": "Cambiar foto", "Remove picture": "Quitar foto", "Your profile picture": "Tu foto de perfil",
+  "No picture yet, showing your initials": "Aún no hay foto; se muestran tus iniciales",
+  "PNG, JPEG or WebP, up to 2 MB. It is cropped to a square.": "PNG, JPEG o WebP, hasta 2 MB. Se recorta en forma cuadrada.",
+  "Profile picture saved.": "Foto de perfil guardada.", "Profile picture removed.": "Foto de perfil eliminada.",
+  "Language used in CampusCore": "Idioma de CampusCore", "Picture file": "Archivo de la foto",
+  "Saved to your account, so it follows you to any device after you sign in.": "Se guarda en tu cuenta y te acompaña en cualquier dispositivo al iniciar sesión.",
+  "Notification preferences": "Preferencias de notificaciones",
 };
 
 interface I18n { lang: Lang; t: (s: string) => string; setLang: (l: Lang) => Promise<void> }

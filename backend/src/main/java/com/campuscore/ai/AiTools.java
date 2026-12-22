@@ -176,7 +176,11 @@ public class AiTools {
             sb.append(r.courses().stream().map(c -> c.code() + " " + c.progress() + (c.grade() == null ? "" : " " + c.grade()))
                     .collect(Collectors.joining(", "))).append('\n');
         }
-        degrees.planTerms().forEach(t -> sb.append("Plannable term: ").append(t.code()).append(" ").append(t.name()).append('\n'));
+        var terms = degrees.planTerms();
+        if (!terms.isEmpty()) {
+            sb.append("Terms you can plan: ").append(terms.stream().map(t -> t.name() + " (" + t.code() + ")")
+                    .collect(Collectors.joining(", "))).append('\n');
+        }
         return Outcome.ok(sb.toString());
     }
 

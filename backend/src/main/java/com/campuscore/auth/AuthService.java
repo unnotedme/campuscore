@@ -19,10 +19,12 @@ public class AuthService {
     private final JwtService jwtService;
     private final AccountSecurity security;
     private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    private final AvatarService avatars;
 
     public AuthService(AppUserRepository users, StudentRepository students, StudentService studentService,
                        PasswordEncoder passwordEncoder, JwtService jwtService, AccountSecurity security,
-                       org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+                       org.springframework.jdbc.core.simple.JdbcClient jdbc, AvatarService avatars) {
+        this.avatars = avatars;
         this.security = security;
         this.jdbc = jdbc;
         this.users = users;
@@ -87,6 +89,7 @@ public class AuthService {
                 ? students.findByUserId(u.getId()).map(s -> s.getId()).orElse(null) : null;
         String language = u.getId() == null ? "en" : jdbc.sql("SELECT preferred_language FROM app_user WHERE id = ?")
                 .param(u.getId()).query(String.class).optional().orElse("en");
-        return new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), studentId, language);
+        return new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), studentId, language,
+                u.getId() == null ? null : avatars.updatedAt(u.getId()));
     }
 }

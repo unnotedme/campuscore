@@ -56,9 +56,34 @@ test("anyone can check a document code", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(/No document was issued with that code/);
 });
 
-test("the language switch translates the menu and sets the page language", async ({ page }) => {
+test("the sign-in page has no language picker; it follows the browser's saved choice", async ({ page }) => {
   await page.goto("/login");
-  await page.getByRole("combobox", { name: "Language" }).selectOption("es");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inicia sesión en el Sistema de Información Estudiantil");
-  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveCount(0);
+});
+
+test("the language is set in Account settings, translates the menu and sets the page language", async ({ page }) => {
+  await signIn(page, "ben");
+  await open(page, "/account");
+  try {
+    await page.getByRole("combobox", { name: "Language used in CampusCore" }).selectOption("es");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configuración de la cuenta");
+    await expect(page.getByRole("link", { name: "Inicio" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  } finally {
+    await page.getByRole("combobox").first().selectOption("en");   // leave Ben's account in English
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account settings");
+  }
+});
+
+test("a user can upload and remove a profile picture", async ({ page }) => {
+  await signIn(page, "pnair");
+  await open(page, "/account");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("#avatar-file").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("status").getByText("Profile picture saved.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your profile picture" })).toBeVisible();
+  await expect(page.locator("header img.avatar")).toBeVisible();     // the top bar shows it too
+  await page.getByRole("button", { name: "Remove picture" }).click();
+  await expect(page.getByRole("status").getByText("Profile picture removed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload a picture" })).toBeVisible();
 });

@@ -50,7 +50,14 @@ code { font-size: .9em; background: var(--grey-soft); padding: 1px 5px; border-r
   background: #ffb547; color: #2b1700; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #2f5ea3;
   color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; flex: none; margin-left: 4px; }
-a.avatar:hover { color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+img.avatar { object-fit: cover; padding: 0; background: var(--grey-soft); }
+.avatar-link { display: inline-flex; border-radius: 50%; margin-left: 4px; }
+.avatar-link .avatar { margin: 0; }
+.avatar-link:hover .avatar { box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+.avatar-editor { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.avatar-editor .avatar { margin: 0; }
+.avatar-editor .stack { flex: 1 1 220px; }
+.avatar-editor .stack > * + * { margin-top: 12px; }
 
 .app { min-height: 100vh; }
 .drawer { background: var(--nav); color: var(--nav-ink); display: flex; flex-direction: column; overflow-y: auto; }
@@ -313,8 +320,6 @@ details[open] > summary::after { content: "–"; }
 @media (max-width: 639px) { .hide-sm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 
 /* ---- additions for advising, records and operations ---- */
-.lang-switch { display: flex; align-items: center; gap: 10px; padding: 8px 12px 14px; color: var(--nav-ink); font-size: .9rem; }
-.lang-switch select { width: auto; margin-left: auto; padding: 4px 8px; min-height: 32px; background: var(--nav); color: var(--nav-ink); border-color: var(--nav-muted); }
 .toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 60; max-width: min(420px, calc(100vw - 32px)); }
 .toast { display: flex; align-items: center; gap: 10px; background: var(--nav); color: #fff; padding: 10px 10px 10px 14px; border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.25); }
 .toast .icon-btn { color: #fff; margin-left: auto; }

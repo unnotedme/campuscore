@@ -2,7 +2,9 @@
 
 export type Role = "STUDENT" | "PROFESSOR" | "ADVISOR" | "ADMIN";
 export type Lang = "en" | "es";
-export interface User { id: number; email: string; fullName: string; role: Role; department?: string; studentId?: number; language?: Lang }
+export interface User { id: number; email: string; fullName: string; role: Role; department?: string; studentId?: number; language?: Lang;
+  /** When the profile picture last changed; absent when there is none. */
+  avatarUpdatedAt?: string }
 export interface Violation { rule: string; message: string }
 
 export class ApiError extends Error {

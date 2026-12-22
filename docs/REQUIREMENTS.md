@@ -21,6 +21,9 @@ appear in code comments and test names so each rule can be followed from spec to
 - **REG-02** E-mail addresses are unique across all users.
 - **REG-03** Every student receives a system-generated student number (`S` + 7 digits).
 - **REG-04** Students may update their own contact details (phone, address); only administrators may change program or status.
+- **PRF-01** Every user can add a profile picture (PNG, JPEG or WebP, at most 2 MB). The server checks the file's real type from its first bytes, not the type the browser sends.
+- **PRF-02** Uploading again replaces the picture; it shows in the top bar, the menu and the account page.
+- **PRF-03** Removing the picture brings back the initials.
 - **REG-05** Administrators can search students by name, e-mail, student number, program and status.
 
 ### 2.2 Programs & catalogue (CAT)
@@ -160,7 +163,7 @@ Validation runs both as a *preview* ("validate my cart") and on the actual enrol
 - **CAL-03** Each user has a private iCal feed URL that can be regenerated to revoke the old one.
 - **SCH-01** The schedule builder combines sections of the chosen courses without time clashes, optionally around the student's current classes.
 - **SCH-02** Options are ranked by fewer days on campus, then fewer gaps, then no waitlists.
-- **I18N-01** The interface is available in English and Spanish; the choice is saved on the account.
+- **I18N-01** The interface is available in English and Spanish. Each user chooses it in Account settings (not on the sign-in page); the choice is saved on the account. Before sign-in, the browser's last choice or its own language is used.
 - **LIVE-01** New notifications and messages are pushed to open browser tabs.
 - **AI-04** The assistant can use tools: catalogue search, timetable building and the degree audit.
 - **AI-05** The assistant may offer action buttons (enroll, add to plan); the action runs only when the user presses it, through the normal API and its rules.

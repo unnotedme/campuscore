@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { api, type Lang, type Role } from "../api";
+import { api, type Role } from "../api";
+import { Avatar } from "./Avatar";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
 import { useLive, useLiveSocket, type LiveMessage } from "../live";
@@ -43,7 +44,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/$/, "Dashboard"], [/^\/enrollment/, "Enrollment"], [/^\/classes\/\d+/, "Class"], [/^\/classes/, "Classes"],
   [/^\/grades/, "Grades"], [/^\/calendar/, "Calendar"], [/^\/messages/, "Messages"], [/^\/notifications/, "Notifications"],
   [/^\/assistant/, "AI assistant"], [/^\/profile/, "Profile"], [/^\/admin\/students/, "Students"],
-  [/^\/admin\/catalog/, "Catalogue & sections"], [/^\/admin\/reports/, "Reports"], [/^\/admin\/settings/, "Settings"],
+  [/^\/admin\/catalog/, "Catalogue & sections"], [/^\/admin\/reports/, "Reports"], [/^\/admin\/settings/, "Settings"], [/^\/account/, "Account settings"],
   [/^\/degree/, "Degree progress"], [/^\/schedule-builder/, "Schedule builder"], [/^\/records/, "Account & records"],
   [/^\/evaluations/, "Evaluations"], [/^\/advising/, "Advising"], [/^\/approvals/, "Approvals"], [/^\/admin\/finance/, "Finance"],
   [/^\/admin\/terms/, "Terms & rollover"], [/^\/admin\/audit/, "Audit log"],
@@ -63,11 +64,10 @@ function useMedia(query: string) {
 
 const ROLE_LABEL: Record<Role, string> = { ADMIN: "Registrar", PROFESSOR: "Professor", ADVISOR: "Advisor", STUDENT: "Student" };
 
-const initials = (name: string) => name.replace(/^Dr\.\s*/, "").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const { t, lang, setLang } = useT();
+  const { t } = useT();
   const [toast, setToast] = useState<string | null>(null);
   const location = useLocation();
   const desktop = useMedia(DESKTOP);
@@ -166,9 +166,8 @@ export default function Layout() {
             aria-label={`${t("Notifications")}${unread.notes ? `, ${unread.notes} unread` : ""}`}>
             <Icon name="bell" />{unread.notes > 0 && <span className="dot" aria-hidden="true">{unread.notes}</span>}
           </NavLink>
-          {user.role === "STUDENT"
-            ? <Link to="/profile" className="avatar"><span aria-hidden="true">{initials(user.fullName)}</span><span className="sr-only">Your profile</span></Link>
-            : <span className="avatar" aria-hidden="true">{initials(user.fullName)}</span>}
+          <Link to="/account" className="avatar-link"><Avatar userId={user.id} name={user.fullName} version={user.avatarUpdatedAt} />
+            <span className="sr-only">{t("Account settings")}</span></Link>
         </div>
       </header>
 
@@ -203,7 +202,7 @@ export default function Layout() {
         </nav>
         <section className="me-section" aria-label={t("Your account")}>
         <div className="me-card">
-          <span className="avatar" aria-hidden="true">{initials(user.fullName)}</span>
+          <Avatar userId={user.id} name={user.fullName} version={user.avatarUpdatedAt} size={40} />
           <div className="me-text">
             <div className="me-name">{user.fullName}</div>
             <div className="me-role">{t(ROLE_LABEL[user.role])}</div>
@@ -211,15 +210,9 @@ export default function Layout() {
         </div>
         <ul className="me-actions">
           {user.role === "STUDENT" && <li><NavLink to="/profile"><Icon name="user" /><span className="nav-label">{t("My profile")}</span></NavLink></li>}
+          <li><NavLink to="/account"><Icon name="sliders" /><span className="nav-label">{t("Account settings")}</span></NavLink></li>
           <li><button type="button" onClick={logout}><Icon name="logout" /><span className="nav-label">{t("Sign out")}</span></button></li>
         </ul>
-        <label className="lang-switch">
-          <Icon name="globe" /><span className="nav-label">{t("Language")}</span>
-          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            <option value="en" lang="en">English</option>
-            <option value="es" lang="es">Español</option>
-          </select>
-        </label>
         </section>
       </div>
 

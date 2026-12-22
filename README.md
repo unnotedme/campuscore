@@ -14,6 +14,8 @@ optional single sign-on, file storage on disk or S3, and English/Spanish.
 
 **Project page:** https://unnotedme.github.io/campuscore/
 
+![The student dashboard: GPA, units this term, upcoming deadlines and enrollment alerts, next to the navigation menu](site/img/dashboard.png)
+
 | Layer | Technology |
 |---|---|
 | API | Java 21, Spring Boot 3.5 (Web, Data JPA, Security / OAuth2 resource server with JWT, Validation) |
@@ -35,8 +37,8 @@ optional single sign-on, file storage on disk or S3, and English/Spanish.
   conflicts, unit caps, probation caps), FIFO waitlists with re-validated auto-promotion, late-drop `W` grades,
   a status state machine, automatic probation from GPA, graduation checks.
 - **System configuration** — rule parameters live in `system_setting` and are editable in the admin UI.
-- **Testing** — 77 unit tests (rule engine, degree audit, gradebook maths, schedule builder, iCal output) + 40 API
-  integration tests against PostgreSQL + 49 Playwright end-to-end tests that run axe on every screen for every role.
+- **Testing** — 77 unit tests (rule engine, degree audit, gradebook maths, schedule builder, iCal output) + 43 API
+  integration tests against PostgreSQL + 52 Playwright end-to-end tests that run axe on every screen for every role.
 
 ## User interface
 
@@ -49,8 +51,30 @@ optional single sign-on, file storage on disk or S3, and English/Spanish.
   4.5:1 text contrast, 44 px touch targets, reduced-motion and forced-colours support. Every screen was checked
   with axe-core for every role at phone and desktop sizes with zero violations; the Playwright suite keeps it that way.
 - **Real time**: notifications and messages arrive over a WebSocket (`/ws`), with a toast and live badges.
-- **Languages**: English and Spanish for navigation, sign-in and common controls; the choice is saved on the
-  account and sets `<html lang>`. Page content is English for now.
+- **Languages**: English and Spanish for navigation, sign-in and common controls. Each user picks one in
+  **Account settings**; it is saved on the account and sets `<html lang>`. Page content is English for now.
+- **Profile pictures**: every user can upload a picture in **Account settings**. It is cropped to a square in the
+  browser and shows in the top bar and the menu; without one, the initials show.
+
+## Screenshots
+
+All screens use the made-up demo data.
+
+| | |
+|---|---|
+| ![Degree progress with a units progress bar and requirement groups marked complete, in progress or not met](site/img/degree.png) | ![Schedule builder showing the best clash-free timetable on a weekly grid](site/img/schedule-builder.png) |
+| **Degree audit and academic plan** | **Schedule builder** |
+| ![The AI assistant answering how close the student is to graduating, with an Add CS201 to my plan button](site/img/assistant.png) | ![Enrollment page listing sections with seats, waitlists and Check and Enroll buttons](site/img/enrollment.png) |
+| **AI assistant with one-click actions** | **Enrollment with rule checks** |
+| ![Professor gradebook with weighted categories, overall scores and suggested letters](site/img/gradebook.png) | ![Advisor view of a student's record with degree, notes and holds tabs](site/img/advising.png) |
+| **Weighted gradebook** | **Advising** |
+| ![Registrar reports with a bar chart of section fill rates](site/img/reports.png) | ![Account settings with a profile picture, Change and Remove buttons, and the language choice](site/img/account.png) |
+| **Reports with charts** | **Account settings: picture and language** |
+
+<p>
+  <img src="site/img/phone-menu.png" width="260" alt="Phone layout with the navigation drawer open over the dashboard">
+  <img src="site/img/phone-degree.png" width="260" alt="Phone layout of the degree progress page in one column">
+</p>
 
 ## Running locally
 
@@ -156,7 +180,7 @@ cd frontend && npx playwright install chromium && npx playwright test
 ```
 backend/
   src/main/java/com/campuscore/
-    auth/          JWT login, registration, password reset, lockout, SSO, language
+    auth/          JWT login, registration, password reset, lockout, SSO, language, profile pictures
     student/       profiles, status state machine, status history
     catalog/       programs, courses, prerequisites, terms, sections
     enrollment/    EnrollmentValidator (rules ENR-01…08), waitlists, drops
@@ -191,7 +215,7 @@ docs/                                requirements and data model
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `GET /api/auth/me`, `PUT /api/auth/me/language`, `GET /api/auth/sso` |
+| Auth | `POST /api/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `GET /api/auth/me`, `PUT /api/auth/me/language`, `PUT`/`DELETE /api/auth/me/avatar`, `GET /api/auth/users/{id}/avatar`, `GET /api/auth/sso` |
 | Catalogue (public) | `GET /api/catalog/programs`, `/courses`, `/terms`, `/terms/{id}/sections` |
 | Enrollment | `GET/POST /api/enrollments`, `POST /api/enrollments/validate`, `DELETE /api/enrollments/{id}` |
 | Grades | `POST /api/grades`, `GET /api/grades/transcript` |

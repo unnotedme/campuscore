@@ -18,7 +18,8 @@ public final class AuthDtos {
             @Past LocalDate dateOfBirth,
             Long programId) {}
 
-    public record UserDto(Long id, String email, String fullName, Role role, String department, Long studentId, String language) {}
+    public record UserDto(Long id, String email, String fullName, Role role, String department, Long studentId, String language,
+                          java.time.Instant avatarUpdatedAt) {}
 
     public record ForgotPasswordRequest(@NotBlank @Email String email) {}
 

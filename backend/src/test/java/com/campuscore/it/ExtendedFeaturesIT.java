@@ -381,6 +381,48 @@ class ExtendedFeaturesIT {
     }
 
     @Test
+    @DisplayName("AI-04: the offline degree answer lists the plannable terms once, on one line")
+    void offlineDegreeAnswer() throws Exception {
+        String content = body(as("david", post("/api/ai/chat").content("{\"message\":\"How close am I to graduating?\"}"))
+                .andExpect(status().isOk())).get("content").asText();
+        assertThat(content).contains("Terms you can plan: ").doesNotContain("Plannable term");
+        assertThat(content.split("Terms you can plan", -1)).hasSize(2);
+    }
+
+    // ------------------------------------------------------------------ profile pictures
+
+    private static final byte[] PNG = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    private ResultActions upload(String who, byte[] data, String declaredType) throws Exception {
+        return mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/auth/me/avatar")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "me.png", declaredType, data))
+                .header("Authorization", "Bearer " + token(who + "@campuscore.edu")));
+    }
+
+    @Test
+    @DisplayName("PRF-01/02/03: upload, view, replace and remove a profile picture")
+    void profilePicture() throws Exception {
+        long anaUser = jdbc.sql("SELECT id FROM app_user WHERE email = 'ana@campuscore.edu'").query(Long.class).single();
+        as("ana", get("/api/auth/me")).andExpect(jsonPath("$.avatarUpdatedAt").doesNotExist());
+        upload("ana", PNG, "image/png").andExpect(status().isOk()).andExpect(jsonPath("$.avatarUpdatedAt").exists());
+        as("mchen", get("/api/auth/users/" + anaUser + "/avatar")).andExpect(status().isOk())
+                .andExpect(content().contentType("image/png")).andExpect(content().bytes(PNG));
+        upload("ana", PNG, "image/png").andExpect(status().isOk());                                  // replacing keeps one row
+        assertThat(jdbc.sql("SELECT count(*) FROM user_avatar WHERE user_id = ?").param(anaUser).query(Long.class).single()).isEqualTo(1);
+        as("ana", delete("/api/auth/me/avatar")).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUpdatedAt").doesNotExist());
+        as("ana", get("/api/auth/users/" + anaUser + "/avatar")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PRF-01: the picture's real type is checked, not the type the browser claims")
+    void profilePictureRejectsNonImages() throws Exception {
+        upload("ana", "<svg onload=alert(1)>".getBytes(), "image/png")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PRF-01"));
+        upload("ana", new byte[0], "image/png").andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
     @DisplayName("AI-03/05: without Claude, a timetable request still uses the tools and offers a confirm button")
     void offlineAssistantTools() throws Exception {
         as("david", post("/api/ai/chat").content("{\"message\":\"Build me a timetable for CS301 and BUS510\"}"))

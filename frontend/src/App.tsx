@@ -12,6 +12,7 @@ import CalendarPage from "./pages/Calendar";
 import Messages from "./pages/Messages";
 import Assistant from "./pages/Assistant";
 import Profile from "./pages/Profile";
+import AccountSettings from "./pages/AccountSettings";
 import Notifications from "./pages/Notifications";
 import AdminStudents from "./pages/admin/Students";
 import AdminCatalog from "./pages/admin/Catalog";
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="messages/:id" element={<Messages />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="account" element={<AccountSettings />} />
         <Route path="notifications" element={<Notifications />} />
         {student && <Route path="degree" element={<Degree />} />}
         {student && <Route path="records" element={<Records />} />}

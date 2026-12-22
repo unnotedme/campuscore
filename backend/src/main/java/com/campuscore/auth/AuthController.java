@@ -18,9 +18,11 @@ public class AuthController {
     private final AppUserRepository users;
     private final AccountSecurity security;
     private final SsoProperties sso;
+    private final AvatarService avatars;
 
     public AuthController(AuthService auth, CurrentUser currentUser, AppUserRepository users, AccountSecurity security,
-                          SsoProperties sso) {
+                          SsoProperties sso, AvatarService avatars) {
+        this.avatars = avatars;
         this.security = security;
         this.sso = sso;
         this.auth = auth;
@@ -64,6 +66,32 @@ public class AuthController {
         return auth.setLanguage(currentUser.id(), request.language());
     }
 
+    /** PRF-01/02: upload or replace the signed-in user's profile picture (multipart field "file"). */
+    @PutMapping(value = "/me/avatar", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserDto uploadAvatar(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        avatars.save(currentUser.id(), file);
+        return auth.me(currentUser.id());
+    }
+
+    /** PRF-03: remove the picture; the initials show again. */
+    @DeleteMapping("/me/avatar")
+    public UserDto removeAvatar() {
+        avatars.remove(currentUser.id());
+        return auth.me(currentUser.id());
+    }
+
+    /** Any signed-in user may see another user's picture, as on a class roster or in chat. */
+    @GetMapping("/users/{id}/avatar")
+    public ResponseEntity<byte[]> avatar(@PathVariable long id) {
+        AvatarService.Avatar a = avatars.get(id);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(a.contentType()))
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .lastModified(a.updatedAt())
+                .body(a.data());
+    }
+
     @GetMapping("/me")
     public UserDto me() {
         return auth.me(currentUser.id());
@@ -73,7 +101,7 @@ public class AuthController {
     @GetMapping("/professors")
     public List<UserDto> professors() {
         return users.findByRoleOrderByFullName(Role.PROFESSOR).stream()
-                .map(u -> new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), null, null))
+                .map(u -> new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getDepartment(), null, null, null))
                 .toList();
     }
 

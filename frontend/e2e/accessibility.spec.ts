@@ -5,7 +5,7 @@ import { expectAccessible, open, signIn } from "./helpers";
 const PAGES: Record<string, { path: string; tabs?: string[] }[]> = {
   ana: [{ path: "/" }, { path: "/enrollment" }, { path: "/classes" }, { path: "/classes/4", tabs: ["Documents", "Announcements", "My grade"] },
     { path: "/grades" }, { path: "/degree" }, { path: "/schedule-builder" }, { path: "/records", tabs: ["Permission requests", "Account", "Documents"] },
-    { path: "/evaluations" }, { path: "/calendar" }, { path: "/messages" }, { path: "/notifications" }, { path: "/assistant" }, { path: "/profile" }],
+    { path: "/evaluations" }, { path: "/calendar" }, { path: "/messages" }, { path: "/notifications" }, { path: "/assistant" }, { path: "/profile" }, { path: "/account" }],
   mchen: [{ path: "/" }, { path: "/classes" }, { path: "/classes/4", tabs: ["Roster & grades", "Gradebook", "Attendance", "Announcements", "Evaluations"] }, { path: "/approvals" }],
   lwong: [{ path: "/" }, { path: "/advising" }, { path: "/advising/1", tabs: ["Notes", "Holds"] }],
   admin: [{ path: "/" }, { path: "/admin/students" }, { path: "/admin/catalog" }, { path: "/advising" }, { path: "/advising/5", tabs: ["Holds", "Account", "Advisor"] },

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, type Lang } from "../api";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
 import { ErrorBox } from "../components/ui";
@@ -12,7 +12,7 @@ const DEMO = [
 
 export default function Login() {
   const { login } = useAuth();
-  const { t, lang, setLang } = useT();
+  const { t } = useT();
   const [params] = useSearchParams();
   const [sso, setSso] = useState<{ enabled: boolean; label?: string; loginUrl?: string } | null>(null);
   useEffect(() => { api.get<typeof sso>("/auth/sso").then(setSso).catch(() => {}); }, []);
@@ -50,9 +50,6 @@ export default function Login() {
           </label>
           <button className="primary" disabled={busy} style={{ width: "100%" }}>{busy ? t("Signing in…") : t("Sign in")}</button>
           <p className="small muted" style={{ margin: 0 }}><Link to="/forgot-password">{t("Forgot your password?")}</Link> · {t("New student?")} <Link to="/register">{t("Apply here")}</Link> · <Link to="/verify">{t("Verify a document")}</Link></p>
-          <label className="small row" style={{ margin: 0, fontWeight: 500 }}>{t("Language")}
-            <select className="w-auto" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-              <option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></label>
           <section className="demo" aria-labelledby="demo-title">
             <h2 id="demo-title" className="small" style={{ margin: "0 0 8px", fontWeight: 600 }}>{t("Try a demo account")}</h2>
             <p className="small muted" style={{ margin: "0 0 8px" }}>Signs in straight away (password <code>password123</code>).</p>
