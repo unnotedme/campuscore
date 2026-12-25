@@ -56,8 +56,10 @@ public class SecurityConfig {
                             var principal = (org.springframework.security.oauth2.core.user.OAuth2User) authentication.getPrincipal();
                             String subject = authentication.getName();
                             String email = principal.getAttribute("email");
+                            Object verified = principal.getAttribute("email_verified");   // a boolean, but some providers send text
+                            Boolean emailVerified = verified == null ? null : Boolean.valueOf(verified.toString());
                             req.getSession().invalidate();
-                            res.sendRedirect(auth.ssoLogin(subject, email)
+                            res.sendRedirect(auth.ssoLogin(subject, email, emailVerified)
                                     .map(t -> appUrl + "/sso#token=" + t.token())
                                     .orElse(appUrl + "/login?sso=no-account"));
                         })

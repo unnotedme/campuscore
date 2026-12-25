@@ -37,7 +37,7 @@ optional single sign-on, file storage on disk or S3, and English/Spanish.
   conflicts, unit caps, probation caps), FIFO waitlists with re-validated auto-promotion, late-drop `W` grades,
   a status state machine, automatic probation from GPA, graduation checks.
 - **System configuration** — rule parameters live in `system_setting` and are editable in the admin UI.
-- **Testing** — 77 unit tests (rule engine, degree audit, gradebook maths, schedule builder, iCal output) + 43 API
+- **Testing** — 79 unit tests (rule engine, degree audit, gradebook maths, schedule builder, iCal output) + 44 API
   integration tests against PostgreSQL + 52 Playwright end-to-end tests that run axe on every screen for every role.
 
 ## User interface
@@ -104,7 +104,18 @@ docker compose up --build
 
 Open http://localhost:8081. E-mails the app sends (password resets, notifications) appear in Mailpit at
 http://localhost:8025. Set `CAMPUSCORE_JWT_SECRET` (and optionally `ANTHROPIC_API_KEY` with
-`CAMPUSCORE_AI_ENABLED=true`) in your shell or a `.env` file first.
+`CAMPUSCORE_AI_ENABLED=true`) in your shell or a `.env` file first. If a port is taken, set `WEB_PORT` or `MAILPIT_PORT`.
+
+Two optional files add local stand-ins for outside services; use either or both:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.s3.yml -f docker-compose.sso.yml up --build
+```
+
+- `docker-compose.s3.yml` keeps uploads in an S3 bucket (SeaweedFS). Files uploaded under another storage setting are
+  not moved, so start with fresh volumes.
+- `docker-compose.sso.yml` adds "Sign in with your campus account" through Keycloak. Try `ana` or `mchen`, password
+  `password123`; `visitor` shows what someone without a CampusCore account sees. It expects the site on port 8081.
 
 ### Optional configuration
 
@@ -112,7 +123,7 @@ http://localhost:8025. Set `CAMPUSCORE_JWT_SECRET` (and optionally `ANTHROPIC_AP
 |---|---|
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, … | Send e-mail over SMTP. Without it, e-mails are logged and kept in the registrar's outbox (`GET /api/notifications/outbox`). |
 | `CAMPUSCORE_STORAGE` = `db` \| `filesystem` \| `s3` | Where uploaded files go. `filesystem` uses `CAMPUSCORE_STORAGE_ROOT`; `s3` uses `CAMPUSCORE_S3_BUCKET`, `CAMPUSCORE_S3_REGION` and optionally `CAMPUSCORE_S3_ENDPOINT` (MinIO, R2). AWS credentials come from the standard AWS chain. |
-| `CAMPUSCORE_SSO_ENABLED=true` + `spring.security.oauth2.client.registration.campus.*` | Adds "Sign in with your campus account" (OpenID Connect). Users are matched by e-mail; the token comes back in the URL fragment. |
+| `CAMPUSCORE_SSO_ENABLED=true` + `spring.security.oauth2.client.registration.campus.*` | Adds "Sign in with your campus account" (OpenID Connect). Users are matched by e-mail, unless the provider marks it unverified. Behind HTTPS, also set `…registration.campus.redirect-uri` to `https://<your site>/login/oauth2/code/campus`. The token comes back in the URL fragment. |
 | `CAMPUSCORE_APP_URL`, `CAMPUSCORE_API_URL` | Base URLs used in e-mails, the iCal feed link and PDFs. |
 | `CAMPUSCORE_INSTITUTION` | Name printed on transcripts and letters. |
 
@@ -172,7 +183,8 @@ End-to-end and accessibility tests (backend running on :8080 with demo data; Vit
 cd frontend && npx playwright install chromium && npx playwright test
 ```
 
-`PW_CHANNEL=chrome npx playwright test` uses an installed Chrome instead. GitHub Actions
+`PW_CHANNEL=chrome npx playwright test` uses an installed Chrome instead, and
+`E2E_BASE_URL=http://localhost:8081` tests the Docker stack. GitHub Actions
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all three suites on every push.
 
 ## Project layout
@@ -247,5 +259,6 @@ Business-rule violations return HTTP 422 with every violated rule:
 - Single sign-on is OpenID Connect only (no SAML), and needs an identity provider to try.
 - Real-time updates use an in-app WebSocket; there is no browser push (VAPID) when the tab is closed.
 - Spanish covers navigation, sign-in and common controls, not every page's content.
-- The Docker images, S3 storage, SSO and the Testcontainers option are written but were not run in
-  the development environment used for this project (no Docker daemon or cloud accounts there).
+- S3 storage was run against SeaweedFS and single sign-on against Keycloak, both in Docker on one machine. Neither has
+  been tried with a cloud account (AWS S3, Entra ID, Okta, …) or behind HTTPS.
+- Changing the storage setting does not move files that are already stored.

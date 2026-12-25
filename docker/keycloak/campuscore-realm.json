@@ -1,0 +1,84 @@
+{
+  "realm": "campuscore",
+  "displayName": "Campus account (local demo)",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "campuscore",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "campuscore-local-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8081/login/oauth2/code/campus",
+        "http://localhost:8080/login/oauth2/code/campus",
+        "http://localhost:5173/login/oauth2/code/campus"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ana",
+      "firstName": "Ana",
+      "lastName": "Lopez",
+      "email": "ana@campuscore.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "mchen",
+      "firstName": "Maya",
+      "lastName": "Chen",
+      "email": "mchen@campuscore.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "visitor",
+      "firstName": "Vera",
+      "lastName": "Visitor",
+      "email": "visitor@example.edu",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "unverified",
+      "firstName": "Uma",
+      "lastName": "Unverified",
+      "email": "david@campuscore.edu",
+      "emailVerified": false,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password123",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -31,6 +31,8 @@ const ES: Record<string, string> = {
   "Return": "Devolver", "Submit": "Enviar", "Download": "Descargar", "Send": "Enviar", "Clear chat": "Borrar chat",
   "Mark all as read": "Marcar todo como leído", "Mark as read": "Marcar como leído", "Preferences": "Preferencias",
   "Ask the assistant…": "Pregunta al asistente…", "Thinking…": "Pensando…",
+  "Your campus account is not linked to CampusCore yet. Ask the registrar.": "Tu cuenta del campus aún no está vinculada a CampusCore. Consulta con secretaría.",
+  "Campus sign-in did not finish. Try again, or use your CampusCore password.": "No se completó el inicio de sesión del campus. Inténtalo de nuevo o usa tu contraseña de CampusCore.",
   // account settings
   "Account settings": "Configuración de la cuenta", "Profile picture": "Foto de perfil", "Upload a picture": "Subir una foto",
   "Change picture": "Cambiar foto", "Remove picture": "Quitar foto", "Your profile picture": "Tu foto de perfil",

@@ -68,11 +68,12 @@ public class AuthService {
         return me(userId);
     }
 
-    /** SSO-02: the identity provider vouched for this person; link by subject, else by e-mail on first sign-in. */
+    /** SSO-02: the identity provider vouched for this person; link by subject, else by e-mail on first sign-in.
+     * An e-mail the provider marks as unverified is never used for linking: whoever typed it in could take over the account. */
     @Transactional
-    public java.util.Optional<TokenResponse> ssoLogin(String subject, String email) {
+    public java.util.Optional<TokenResponse> ssoLogin(String subject, String email, Boolean emailVerified) {
         java.util.Optional<Long> id = jdbc.sql("SELECT id FROM app_user WHERE sso_subject = ?").param(subject).query(Long.class).optional();
-        if (id.isEmpty() && email != null) {
+        if (id.isEmpty() && email != null && !Boolean.FALSE.equals(emailVerified)) {
             id = jdbc.sql("SELECT id FROM app_user WHERE lower(email) = lower(?) AND sso_subject IS NULL").param(email).query(Long.class).optional();
             id.ifPresent(uid -> jdbc.sql("UPDATE app_user SET sso_subject = ? WHERE id = ?").params(subject, uid).update());
         }

@@ -1,0 +1,42 @@
+# Keeps uploads in S3 instead of a volume, using SeaweedFS as a local S3 server:
+#   docker compose -f docker-compose.yml -f docker-compose.s3.yml up --build
+# For real AWS S3 or another provider, set the same CAMPUSCORE_* and AWS_* variables on the backend yourself.
+services:
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-s3", "-dir=/data", "-ip.bind=0.0.0.0"]
+    environment: &s3-credentials
+      AWS_ACCESS_KEY_ID: campuscore
+      AWS_SECRET_ACCESS_KEY: campuscore-local-only
+    volumes: [s3data:/data]
+
+  # Waits for the server, then creates the bucket (the app does not create it).
+  s3-init:
+    image: amazon/aws-cli:2.44.6
+    depends_on: [s3]
+    environment:
+      <<: *s3-credentials
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://s3:8333
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws s3api head-bucket --bucket campuscore 2>/dev/null && exit 0
+          aws s3api create-bucket --bucket campuscore && exit 0
+          sleep 2
+        done
+        exit 1
+
+  backend:
+    depends_on:
+      s3-init: { condition: service_completed_successfully }
+    environment:
+      <<: *s3-credentials
+      CAMPUSCORE_STORAGE: s3
+      CAMPUSCORE_S3_BUCKET: campuscore
+      CAMPUSCORE_S3_REGION: us-east-1
+      CAMPUSCORE_S3_ENDPOINT: http://s3:8333
+
+volumes:
+  s3data:

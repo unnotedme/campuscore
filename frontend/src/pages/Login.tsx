@@ -39,7 +39,8 @@ export default function Login() {
             <h1 id="login-title" style={{ fontSize: "1.2rem", marginTop: 4 }}>{t("Sign in to the Student Information System")}</h1>
           </div>
           <ErrorBox error={error} />
-          {params.get("sso") === "no-account" && <div className="alert bad" role="alert">Your campus account is not linked to CampusCore yet. Ask the registrar.</div>}
+          {params.get("sso") === "no-account" && <div className="alert bad" role="alert">{t("Your campus account is not linked to CampusCore yet. Ask the registrar.")}</div>}
+          {params.get("sso") === "failed" && <div className="alert bad" role="alert">{t("Campus sign-in did not finish. Try again, or use your CampusCore password.")}</div>}
           {sso?.enabled && <><a className="btn primary" href={sso.loginUrl} style={{ textAlign: "center" }}>{sso.label}</a>
             <p className="small muted" style={{ margin: 0, textAlign: "center" }}>or use your CampusCore password</p></>}
           <label>{t("E-mail")}

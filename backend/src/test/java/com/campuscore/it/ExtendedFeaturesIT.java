@@ -39,6 +39,7 @@ class ExtendedFeaturesIT {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcClient jdbc;
+    @Autowired com.campuscore.auth.AuthService auth;
     @Autowired jakarta.persistence.EntityManager em;
 
     private String token(String email) throws Exception {
@@ -387,6 +388,19 @@ class ExtendedFeaturesIT {
                 .andExpect(status().isOk())).get("content").asText();
         assertThat(content).contains("Terms you can plan: ").doesNotContain("Plannable term");
         assertThat(content.split("Terms you can plan", -1)).hasSize(2);
+    }
+
+    // ------------------------------------------------------------------ single sign-on
+
+    @Test
+    @DisplayName("SSO-01/02: sign-on links by verified e-mail once, then by subject; an unverified e-mail never links")
+    void ssoLinking() {
+        assertThat(auth.ssoLogin("sub-x", "ana@campuscore.edu", false)).isEmpty();
+        assertThat(auth.ssoLogin("sub-x", "nobody@campuscore.edu", true)).isEmpty();
+        assertThat(auth.ssoLogin("sub-ana", "ANA@campuscore.edu", true).orElseThrow().user().email()).isEqualTo("ana@campuscore.edu");
+        assertThat(auth.ssoLogin("sub-ana", "changed@example.edu", true).orElseThrow().user().email()).isEqualTo("ana@campuscore.edu");
+        assertThat(auth.ssoLogin("sub-other", "ana@campuscore.edu", true)).isEmpty();              // already linked to sub-ana
+        assertThat(auth.ssoLogin("sub-ben", "ben@campuscore.edu", null)).isPresent();              // provider sends no claim
     }
 
     // ------------------------------------------------------------------ profile pictures

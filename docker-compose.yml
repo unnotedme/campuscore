@@ -1,5 +1,6 @@
 # CampusCore with demo data:  docker compose up --build   →  http://localhost:8081
 # Mail sent by the app (password resets, notification e-mails) is visible at http://localhost:8025
+# Ports taken?  WEB_PORT=9081 MAILPIT_PORT=9025 docker compose up --build
 services:
   db:
     image: postgres:16-alpine
@@ -15,7 +16,7 @@ services:
 
   mail:
     image: axllent/mailpit:latest
-    ports: ["8025:8025"]
+    ports: ["${MAILPIT_PORT:-8025}:8025"]
 
   backend:
     build: ./backend
@@ -29,9 +30,9 @@ services:
       SPRING_MAIL_HOST: mail
       SPRING_MAIL_PORT: 1025
       CAMPUSCORE_JWT_SECRET: ${CAMPUSCORE_JWT_SECRET:-change-me-to-a-long-random-secret-of-at-least-32-bytes}
-      CAMPUSCORE_APP_URL: http://localhost:8081
-      CAMPUSCORE_API_URL: http://localhost:8081
-      CORS_ORIGINS: http://localhost:8081
+      CAMPUSCORE_APP_URL: http://localhost:${WEB_PORT:-8081}
+      CAMPUSCORE_API_URL: http://localhost:${WEB_PORT:-8081}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-8081}
       CAMPUSCORE_STORAGE: filesystem
       # Set ANTHROPIC_API_KEY in your shell (or .env) to turn the AI assistant on; without it the offline assistant is used.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -41,7 +42,7 @@ services:
   frontend:
     build: ./frontend
     depends_on: [backend]
-    ports: ["8081:80"]
+    ports: ["${WEB_PORT:-8081}:80"]
 
 volumes:
   dbdata:

@@ -50,14 +50,14 @@ public class AvatarService {
                 .param("id", userId).param("type", type).param("size", data.length)
                 .param("data", key == null ? data : null).param("key", key).param("at", java.sql.Timestamp.from(clock.instant()))
                 .update();
-        if (oldKey != null) storage.delete(oldKey);
+        storage.deleteAfterCommit(oldKey);
     }
 
     @Transactional
     public void remove(long userId) {
         String key = storageKey(userId);
         jdbc.sql("DELETE FROM user_avatar WHERE user_id = ?").param(userId).update();
-        if (key != null) storage.delete(key);
+        storage.deleteAfterCommit(key);
     }
 
     @Transactional(readOnly = true)

@@ -88,7 +88,7 @@ public class CourseworkService {
     public void deleteMaterial(long id) {
         CourseMaterial m = materials.findById(id).orElseThrow(() -> new NotFoundException("Material", id));
         access.requireStaff(m.getSectionId());
-        if (m.getStorageKey() != null) storage.delete(m.getStorageKey());
+        storage.deleteAfterCommit(m.getStorageKey());
         materials.delete(m);
     }
 
@@ -164,12 +164,14 @@ public class CourseworkService {
         Submission s = submissions.findByAssignmentIdAndStudentId(assignmentId, student.getId())
                 .orElseGet(() -> new Submission(a, student));
         if (s.isGraded()) throw new BusinessRuleException("CWK-03", "This submission has already been graded");
+        String oldKey = s.getStorageKey();
         s.submit(content, file == null ? null : file.getOriginalFilename(),
                 file == null ? null : file.getContentType(), bytes(file), clock.instant());
         if (storage.external() && s.getData() != null) {
             String key = "submissions/" + assignmentId + "/" + student.getId() + "-" + java.util.UUID.randomUUID();
             storage.put(key, s.getData(), s.getContentType());
             s.movedToStorage(key);
+            storage.deleteAfterCommit(oldKey);     // the replaced file, if there was one
         }
         return SubmissionDto.of(submissions.save(s));
     }

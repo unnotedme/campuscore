@@ -157,7 +157,7 @@ Validation runs both as a *preview* ("validate my cart") and on the actual enrol
 ### 2.16 Self-service, notifications & integration (SEC / NTF / CAL / SCH / SSO / I18N / LIVE / AI)
 - **SEC-01** Users can reset a forgotten password with an e-mailed one-time link that expires after an hour; the reply never reveals whether an address exists.
 - **SEC-02** `LOGIN_MAX_ATTEMPTS` wrong passwords lock the account for 15 minutes.
-- **SSO-01** Optional OpenID Connect sign-in matches users by e-mail.
+- **SSO-01** Optional OpenID Connect sign-in matches users by e-mail the first time, then by the provider's own identifier. An e-mail the provider marks as unverified is never matched.
 - **NTF-04** Users choose, per notification type, whether to get it in the app and by e-mail.
 - **NTF-05** E-mail goes out over SMTP when configured, after the change is committed.
 - **CAL-03** Each user has a private iCal feed URL that can be regenerated to revoke the old one.
@@ -169,7 +169,7 @@ Validation runs both as a *preview* ("validate my cart") and on the actual enrol
 - **AI-05** The assistant may offer action buttons (enroll, add to plan); the action runs only when the user presses it, through the normal API and its rules.
 - **AI-06** Answers stream as they are written.
 - **AI-07** Instructors can ask for draft feedback on a submission; it is never saved or sent without their edit.
-- **FIL-01** Uploaded files are stored in the database, on disk or in S3-compatible storage, chosen by configuration.
+- **FIL-01** Uploaded files are stored in the database, on disk or in S3-compatible storage, chosen by configuration. Replacing or removing a file also removes the stored copy.
 
 ## 3. Non-functional requirements
 - **NFR-01 Security** — stateless JWT authentication; role-based authorization (`STUDENT`, `PROFESSOR`, `ADVISOR`, `ADMIN`); passwords stored with BCrypt; users only see their own records unless they are staff.
