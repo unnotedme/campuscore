@@ -184,8 +184,19 @@ cd frontend && npx playwright install chromium && npx playwright test
 ```
 
 `PW_CHANNEL=chrome npx playwright test` uses an installed Chrome instead, and
-`E2E_BASE_URL=http://localhost:8081` tests the Docker stack. GitHub Actions
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all three suites on every push.
+`E2E_BASE_URL=http://localhost:8081` runs these tests against the Docker stack.
+
+What only Docker has (nginx, the uploads volume, e-mail, S3, single sign-on) has its own tests. They change data and
+recreate the backend container, so use a throwaway stack:
+
+```bash
+export COMPOSE_FILE=docker-compose.yml:docker-compose.s3.yml:docker-compose.sso.yml
+docker compose up --build -d
+(cd frontend && npx playwright test -c playwright.docker.config.ts)
+docker compose down -v     # deletes this stack's data
+```
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of these suites on every push.
 
 ## Project layout
 
